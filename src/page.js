@@ -183,14 +183,20 @@ $('#demo').onclick=()=>{
   }
   load(new Blob([rows.join('\n')]),true)
 }
-const openAbout=()=>{
+if($('#aboutOpenBtn')) $('#aboutOpenBtn').onclick=()=>{
   const box=$('#aboutPaper')
   if(!box) return
   box.open=true
   box.scrollIntoView({behavior:'smooth',block:'nearest'})
 }
-if($('#aboutOpenBtn')) $('#aboutOpenBtn').onclick=openAbout
-if($('#footerAboutBtn')) $('#footerAboutBtn').onclick=openAbout
+if($('#footerCreatorBtn')) $('#footerCreatorBtn').onclick=()=>{
+  const btn=$('#footerCreatorBtn'),drawer=$('#creatorDrawer')
+  if(!btn||!drawer) return
+  const show=drawer.hidden
+  drawer.hidden=!show
+  btn.setAttribute('aria-expanded',String(show))
+  if(show) drawer.scrollIntoView({behavior:'smooth',block:'nearest'})
+}
 if($('#aboutTryDemo')) $('#aboutTryDemo').onclick=()=>$('#demoRich')?.click()
 if($('#demoRich')) $('#demoRich').onclick=()=>{
   const rows=[JSON.stringify({metadata:{application:'Moect',session:'rich-synthetic'}})]
