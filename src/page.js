@@ -39,7 +39,7 @@ function reset() {
   $('#hours').replaceChildren()
   $('#clock').textContent=''
   $('article').hidden=$('progress').hidden=$('#stop').hidden=true
-  $('details').open=false
+  const countDetails=$('#counts')?.closest('details');if(countDetails) countDetails.open=false
   $('#bars').replaceChildren()
   for(const id of ['counts','audit','total','active','peak','kpiStreak','kpiVoice','kpiCalls','detail','split','types']) if($('#'+id)) $('#'+id).textContent=''
   for(const id of ['splitVisual','compositionVisual','habitCards','awardsVisual','dayEdgeVisual','sideCompositionVisual']) if($('#'+id)){$('#'+id).replaceChildren();$('#'+id).hidden=true}
@@ -183,6 +183,13 @@ $('#demo').onclick=()=>{
   }
   load(new Blob([rows.join('\n')]),true)
 }
+if($('#aboutOpenBtn')) $('#aboutOpenBtn').onclick=()=>{
+  const box=$('#aboutPaper')
+  if(!box) return
+  box.open=true
+  box.scrollIntoView({behavior:'smooth',block:'nearest'})
+}
+if($('#aboutTryDemo')) $('#aboutTryDemo').onclick=()=>$('#demoRich')?.click()
 if($('#demoRich')) $('#demoRich').onclick=()=>{
   const rows=[JSON.stringify({metadata:{application:'Moect',session:'rich-synthetic'}})]
   const base=1754006400 // 2025-08-01T00:00:00Z

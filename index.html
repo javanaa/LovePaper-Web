@@ -2,7 +2,7 @@
 <html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>LovePaper · 聊天档案</title><link rel="stylesheet" href="./style.css">
 <body><main>
-<header><b>Love<i>Paper</i></b><small>本地分析　/　预览版 0.15</small></header>
+<header><b>Love<i>Paper</i></b><div class="headerMeta"><button type="button" id="aboutOpenBtn" class="headerLink">关于项目</button><small>本地分析　/　预览版 0.15</small></div></header>
 <section id="drop">
 <svg viewBox="0 0 400 400" aria-hidden="true" class="coverArt">
 <circle cx="198" cy="192" r="168" fill="#f3d9d8"/>
@@ -249,6 +249,33 @@
 <h2>一天中的消息分布</h2><div id="hours"></div><p id="clock" class="note"></p>
 <details><summary>所选日期的发送者与消息类型（展开会显示身份信息）</summary><p id="counts"></p></details>
 </article>
+<details class="aboutPaper" id="aboutPaper">
+<summary>关于 LovePaper · 为什么要把日常对话整理成一份纸质档案？</summary>
+<div class="aboutBody">
+<p class="aboutLead">我们把很多重要的日子、细碎的关心和没说出口的心事，都留在了聊天框里。时间一久，它们被新的消息推远，在换手机时散落，最终只剩下一份冰冷的备份文件。<b>LovePaper</b> 想做的，不是用冷冰冰的数字去评价感情，而是把一段原始导出，安静地整理成一封能被反复读回的长信、一份年度海报与一本纸质感的私人刊物。</p>
+<div class="aboutGrid">
+<div class="aboutCard">
+<small>01 / 留住时光的纹理</small>
+<h3>让对话成为可收藏的作品</h3>
+<p>从一周作息、日历热力图、日常高频表达，到年度回忆海报、全屏故事幻灯片与 A4 纪念刊 PDF，把并肩走过的日子编排成看得见的纪念。</p>
+</div>
+<div class="aboutCard">
+<small>02 / 克制而不武断</small>
+<h3>只呈事实，不定义关系</h3>
+<p>发得多与少、回复快与慢，只是发送行为的客观切片，从不是衡量爱与付出的尺子。统计留白给记忆，故事的意义永远属于你们自己。</p>
+</div>
+<div class="aboutCard">
+<small>03 / 把秘密留在原地</small>
+<h3>隐私从第一天起只在本地</h3>
+<p>核心解析、搜索、词云与全部出图都在你当前的浏览器里离线完成，无需注册账号，也不上传聊天原文，用完即散或可加密保存工程。</p>
+</div>
+</div>
+<div class="aboutFoot">
+<p>写给纪念日里的两个人、多年未见仍常联络的老友，或想在年末回头看看这一年的你自己。</p>
+<button type="button" id="aboutTryDemo" class="light aboutDemoBtn">体验双人样刊样本 →</button>
+</div>
+</div>
+</details>
 <footer>Every Message Tells a Story.</footer>
 </main>
 <div id="studio" hidden>

@@ -464,5 +464,24 @@ html[data-custom=yes] #journal .plot .high{background:var(--other)}
 .guideLink:hover{color:#964d42}
 .noobGuide a:focus-visible{outline:2px solid #964d42;outline-offset:2px}
 .wechatNote{margin:0;font-size:12px;color:#697570}
-@media(max-width:600px){.wechatCompare{grid-template-columns:1fr}}
+.headerMeta{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.headerLink{background:none;border:0;border-bottom:1px solid rgba(36,72,63,.28);border-radius:0;padding:2px 2px 1px;margin:0;color:#24483f;font-size:13.5px;font-weight:500;line-height:1.4;cursor:pointer}
+.headerLink:hover:not(:disabled){background:none;color:#964d42;border-color:#964d42}
+.aboutPaper{margin:12px 0 6px;text-align:left;background:#fffdf9;border:1px solid rgba(35,60,56,.14);border-radius:12px;padding:13px 20px;font-size:13.5px;color:#3c4f4b}
+.aboutPaper summary{font-weight:600;color:#24483f;user-select:none}
+.aboutPaper[open] summary{margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid rgba(35,60,56,.1)}
+.aboutBody{display:flex;flex-direction:column;gap:14px}
+.aboutLead{margin:0;font-size:14.2px;line-height:1.8;color:#2e4540}
+.aboutPaper b{font-family:Georgia,"Songti SC",SimSun,serif;font-size:inherit;letter-spacing:0;color:#24483f;font-weight:700}
+.aboutGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.aboutCard{background:#faf8f2;border:1px solid rgba(35,60,56,.1);border-radius:10px;padding:14px 15px}
+.aboutCard small{display:block;font-size:11px;letter-spacing:.08em;color:#964d42;margin-bottom:4px}
+.aboutCard h3{margin:0 0 6px;font-size:15.5px;font-weight:600;color:#233c38}
+.aboutCard p{margin:0;font-size:13px;line-height:1.68;color:#4f605b}
+.aboutFoot{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding-top:10px;border-top:1px dashed rgba(35,60,56,.15)}
+.aboutFoot p{margin:0;font-size:13px;color:#6c5c52;font-style:italic}
+.aboutDemoBtn{margin:0;font-size:13px;padding:6px 13px}
+main:has(article:not([hidden])) .aboutDemoBtn{display:none}
+@media(max-width:760px){.aboutGrid{grid-template-columns:1fr}}
+@media(max-width:600px){.wechatCompare{grid-template-columns:1fr}.aboutPaper{padding:12px 14px}}
 
