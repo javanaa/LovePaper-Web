@@ -484,4 +484,3 @@ html[data-custom=yes] #journal .plot .high{background:var(--other)}
 main:has(article:not([hidden])) .aboutDemoBtn{display:none}
 @media(max-width:760px){.aboutGrid{grid-template-columns:1fr}}
 @media(max-width:600px){.wechatCompare{grid-template-columns:1fr}.aboutPaper{padding:12px 14px}}
-
