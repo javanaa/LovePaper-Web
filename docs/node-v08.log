@@ -1,0 +1,27 @@
+✔ synthetic JSON and BOM CRLF JSONL agree (1.4108ms)
+✔ unordered records, midnight, identity and Unicode (7.1586ms)
+✔ fixed offset and half-open window (0.4051ms)
+✔ bad seconds, fallback identity, count mismatch (0.1922ms)
+✔ reject unsupported and corrupt files without echoing text (0.2381ms)
+✔ external adapter and empty session (0.1045ms)
+✔ synthetic bytes: split emoji, BOM, CRLF, blank lines, JSON fallback (25.5759ms)
+✔ stream errors are redacted and preserve physical lines (0.956ms)
+✔ synthetic Moect CSV handles quotes, newlines, weak identity and UTC+8 (3.8852ms)
+✔ nested ZIP ignores media, checks content and rejects ambiguous archives (15.4618ms)
+✔ system records never inflate participants, even with a real sender ID (1.384ms)
+✔ conversation gap, date boundary, unknown identity and turn median (0.8567ms)
+✔ literal search, shared day, stable indices, context and word counts (4.9905ms)
+✔ PCM header only, missing or ambiguous resources and call separation (2.301ms)
+✔ content detection, independent totals and stable source indices (9.5869ms)
+✔ invalid row stays in source census and blocks discoveries (0.4736ms)
+✔ synthetic voice, image and unfamiliar kind survive without paths (0.2083ms)
+✔ literal evidence only, same day and distinct authors, ordered by time (0.9937ms)
+✔ synthetic 100000 rows with known sender distribution (188.8221ms)
+ℹ tests 19
+ℹ suites 0
+ℹ pass 19
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 310.3464

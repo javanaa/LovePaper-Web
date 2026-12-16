@@ -1,0 +1,33 @@
+✔ synthetic JSON and BOM CRLF JSONL agree (1.2309ms)
+✔ unordered records, midnight, identity and Unicode (7.831ms)
+✔ fixed offset and half-open window (0.6638ms)
+✔ bad seconds, fallback identity, count mismatch (0.2138ms)
+✔ reject unsupported and corrupt files without echoing text (0.2872ms)
+✔ external adapter and empty session (0.111ms)
+✔ weekly rhythm: UTC+8 Sunday/Monday, stable ties, unknown and system exclusion (5.674ms)
+✔ synthetic message categories, missing directions and empty side (6.7051ms)
+✔ synthetic leap year, streak across months, excluded years and ties (2.0566ms)
+✔ synthetic shared terms, stable authors, distinct dates and private bodies (4.5782ms)
+✔ offline stories: bounds, same second, gap threshold, leap day and weak labels (1.1332ms)
+✔ offline stories: 101st, first tied maximum, cap and no invented events (4.3357ms)
+✔ synthetic bytes: split emoji, BOM, CRLF, blank lines, JSON fallback (27.6603ms)
+✔ stream errors are redacted and preserve physical lines (1.0025ms)
+✔ synthetic Moect CSV handles quotes, newlines, weak identity and UTC+8 (4.998ms)
+✔ nested ZIP ignores media, checks content and rejects ambiguous archives (19.6538ms)
+✔ system records never inflate participants, even with a real sender ID (1.454ms)
+✔ conversation gap, date boundary, unknown identity and turn median (0.9668ms)
+✔ literal search, shared day, stable indices, context and word counts (6.0282ms)
+✔ PCM header only, missing or ambiguous resources and call separation (1.9698ms)
+✔ content detection, independent totals and stable source indices (12.778ms)
+✔ invalid row stays in source census and blocks discoveries (0.5138ms)
+✔ synthetic voice, image and unfamiliar kind survive without paths (0.2204ms)
+✔ literal evidence only, same day and distinct authors, ordered by time (0.3349ms)
+✔ synthetic 100000 rows with known sender distribution (204.5354ms)
+ℹ tests 25
+ℹ suites 0
+ℹ pass 25
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 333.6025

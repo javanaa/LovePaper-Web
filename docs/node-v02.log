@@ -1,0 +1,22 @@
+> lovepaper@0.2.0 test
+> node --test test/core.test.js test/review.test.js
+
+✔ synthetic JSON and BOM CRLF JSONL agree (1.5511ms)
+✔ unordered records, midnight, identity and Unicode (7.9498ms)
+✔ fixed offset and half-open window (0.7853ms)
+✔ bad seconds, fallback identity, count mismatch (0.269ms)
+✔ reject unsupported and corrupt files without echoing text (0.2579ms)
+✔ external adapter and empty session (0.1034ms)
+✔ content detection, independent totals and stable source indices (9.4799ms)
+✔ invalid row stays in source census and blocks discoveries (0.4849ms)
+✔ synthetic voice, image and unfamiliar kind survive without paths (0.2151ms)
+✔ literal evidence only, same day and distinct authors, ordered by time (0.3364ms)
+✔ synthetic 100000 rows with known sender distribution (198.088ms)
+ℹ tests 11
+ℹ suites 0
+ℹ pass 11
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 298.2516

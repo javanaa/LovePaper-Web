@@ -1,0 +1,35 @@
+✔ synthetic JSON and BOM CRLF JSONL agree (1.386ms)
+✔ unordered records, midnight, identity and Unicode (7.4121ms)
+✔ fixed offset and half-open window (0.4311ms)
+✔ bad seconds, fallback identity, count mismatch (0.1958ms)
+✔ reject unsupported and corrupt files without echoing text (0.2349ms)
+✔ external adapter and empty session (0.0985ms)
+✔ weekly rhythm: UTC+8 Sunday/Monday, stable ties, unknown and system exclusion (5.5578ms)
+✔ synthetic message categories, missing directions and empty side (6.5921ms)
+✔ synthetic leap year, streak across months, excluded years and ties (1.7159ms)
+✔ synthetic shared terms, stable authors, distinct dates and private bodies (4.8017ms)
+✔ offline stories: bounds, same second, gap threshold, leap day and weak labels (1.2049ms)
+✔ offline stories: 101st, first tied maximum, cap and no invented events (3.9831ms)
+✔ synthetic project password, corruption, mismatched source and invalid photo (306.5076ms)
+✔ synthetic monthly phrases, direct vs review, same text counted once (0.7353ms)
+✔ synthetic bytes: split emoji, BOM, CRLF, blank lines, JSON fallback (27.7284ms)
+✔ stream errors are redacted and preserve physical lines (0.9088ms)
+✔ synthetic Moect CSV handles quotes, newlines, weak identity and UTC+8 (4.7226ms)
+✔ nested ZIP ignores media, checks content and rejects ambiguous archives (16.0483ms)
+✔ system records never inflate participants, even with a real sender ID (2.0289ms)
+✔ conversation gap, date boundary, unknown identity and turn median (1.7751ms)
+✔ literal search, shared day, stable indices, context and word counts (8.5716ms)
+✔ PCM header only, missing or ambiguous resources and call separation (3.3443ms)
+✔ content detection, independent totals and stable source indices (9.6204ms)
+✔ invalid row stays in source census and blocks discoveries (0.4697ms)
+✔ synthetic voice, image and unfamiliar kind survive without paths (0.2102ms)
+✔ literal evidence only, same day and distinct authors, ordered by time (0.3262ms)
+✔ synthetic 100000 rows with known sender distribution (202.4255ms)
+ℹ tests 27
+ℹ suites 0
+ℹ pass 27
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 425.8845

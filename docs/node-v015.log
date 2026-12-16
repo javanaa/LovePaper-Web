@@ -1,0 +1,38 @@
+✔ synthetic JSON and BOM CRLF JSONL agree (1.1342ms)
+✔ unordered records, midnight, identity and Unicode (7.3817ms)
+✔ fixed offset and half-open window (0.4434ms)
+✔ bad seconds, fallback identity, count mismatch (0.1854ms)
+✔ reject unsupported and corrupt files without echoing text (0.2397ms)
+✔ external adapter and empty session (0.1093ms)
+✔ weekly rhythm: UTC+8 Sunday/Monday, stable ties, unknown and system exclusion (4.3627ms)
+✔ synthetic message categories, missing directions and empty side (5.9651ms)
+✔ synthetic leap year, streak across months, excluded years and ties (1.7142ms)
+✔ synthetic shared terms, stable authors, distinct dates and private bodies (4.9873ms)
+✔ offline stories: bounds, same second, gap threshold, leap day and weak labels (1.246ms)
+✔ offline stories: 101st, first tied maximum, cap and no invented events (3.955ms)
+✔ synthetic project password, corruption, mismatched source and invalid photo (296.975ms)
+✔ synthetic monthly phrases, direct vs review, same text counted once (0.7441ms)
+✔ synthetic Telegram single conversation: mixed text and missing direction (2.5734ms)
+✔ synthetic Discord JSON: UTC conversion and unusable date (0.6569ms)
+✔ synthetic story rules: midnight, echo, daily rituals and weak identities (0.5274ms)
+✔ synthetic bytes: split emoji, BOM, CRLF, blank lines, JSON fallback (24.0849ms)
+✔ stream errors are redacted and preserve physical lines (0.9512ms)
+✔ synthetic Moect CSV handles quotes, newlines, weak identity and UTC+8 (3.5541ms)
+✔ nested ZIP ignores media, checks content and rejects ambiguous archives (16.6009ms)
+✔ system records never inflate participants, even with a real sender ID (1.4084ms)
+✔ conversation gap, date boundary, unknown identity and turn median (1.533ms)
+✔ literal search, shared day, stable indices, context and word counts (7.2414ms)
+✔ PCM header only, missing or ambiguous resources and call separation (1.7678ms)
+✔ content detection, independent totals and stable source indices (9.6102ms)
+✔ invalid row stays in source census and blocks discoveries (0.4661ms)
+✔ synthetic voice, image and unfamiliar kind survive without paths (0.2119ms)
+✔ literal evidence only, same day and distinct authors, ordered by time (0.3916ms)
+✔ synthetic 100000 rows with known sender distribution (184.5829ms)
+ℹ tests 30
+ℹ suites 0
+ℹ pass 30
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 418.2111

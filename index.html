@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LovePaper · 聊天档案</title><link rel="stylesheet" href="./style.css">
+<body><main>
+<header><b>Love<i>Paper</i></b><small>本地分析　/　预览版 0.15</small></header>
+<section id="drop">
+<svg viewBox="0 0 400 400" aria-hidden="true" class="coverArt">
+<circle cx="198" cy="192" r="168" fill="#f3d9d8"/>
+<g transform="rotate(8 224 196)"><rect x="119" y="67" width="214" height="274" fill="#385c67"/></g>
+<g transform="rotate(-8 185 189)">
+<rect x="73" y="47" width="219" height="283" fill="#ddd1c3"/>
+<rect x="73" y="42" width="219" height="283" fill="#fffef9" stroke="#ccbfab"/>
+<path d="M92 96H273M92 302H273" stroke="#2e4a49"/>
+<text x="92" y="85" font-family="Georgia,serif" font-style="italic" font-size="31" fill="#294c46">LovePaper</text>
+<text x="93" y="123" font-size="8" letter-spacing="2" fill="#9c544c">A CONVERSATION JOURNAL</text>
+<g fill="none" stroke-width="2.8"><path d="M92 209 Q125 200 140 171 T182 192 T224 205 T273 152" stroke="#356a90"/>
+<path d="M92 184 Q126 218 155 197 T210 173 T273 201" stroke="#b84969"/></g>
+<g stroke="#a9bdb8" stroke-width="3"><path d="M92 247H260M92 257H245M92 267H218"/></g>
+<text x="93" y="316" font-size="8" fill="#556e68" font-family="Georgia,serif">Every Message Tells a Story.</text>
+</g></svg>
+<small>PERSONAL CONVERSATION JOURNAL</small>
+<h1>从一句话，<br>读回一段时光。</h1>
+<p>拖入 Moect、Telegram 或 DiscordChatExporter 的单会话 JSON。<br>聊天内容只在当前浏览器中处理。</p>
+<input id="file" type="file" accept=".json,.jsonl,.csv,.zip" hidden>
+<div class="heroActions"><button id="choose">选择聊天文件</button> <button class="light" id="demoRich">体验双人样刊样本</button> <button class="light" id="demo">基础合成样本</button></div>
+<p class="note">JSON · JSONL · CSV · 单份聊天文件的 ZIP（最大 64 MiB）</p>
+<details class="noobGuide">
+<summary>第一次用？点这里看 3 步小白指南（含聊天导出方法）</summary>
+<ol>
+<li><b>导出聊天文件：</b>微信（Windows 4.x）可用开源工具 <code>Moect</code>（GitHub 搜索 <code>mofan6/Moect</code>）导出单会话主 <code>.json</code> / <code>.jsonl</code> / <code>.csv</code>；Telegram 桌面端右上角菜单选「导出聊天记录」改格式为 <code>JSON</code> 得到 <code>result.json</code>；Discord 可用 <code>DiscordChatExporter</code> 导出单频道 JSON。<i>（注意：不要选合并转发子目录里的 JSON；还没文件可直接点上方<b>「体验双人样刊样本」</b>试玩。）</i></li>
+<li><b>导入分析：</b>把文件拖进这页或点「选择聊天文件」。所有统计、搜词和绘图<b>全部在你自己的设备里完成</b>，断网也能用，不会上传原文。</li>
+<li><b>一键出片：</b>导入后点顶部的<b>「生成年度回忆海报」</b>存高清图、点<b>「故事幻灯片与长图」</b>全屏播放，或点<b>「编辑纪念页与导出 PDF」</b>排版成册并保存 <code>.lovepaper</code> 工程。</li>
+</ol>
+</details>
+</section>
+<div role="status" id="status"></div><progress hidden></progress> <button hidden id="stop">取消</button>
+<article hidden>
+<nav><a href="#overview">概览</a><a href="#rhythmPanel">一周节奏</a><a href="#habitPanel">交流习惯</a><a href="#calendarPanel">日历</a><a href="#expression">日常表达</a><a href="#storyPanel">小发现</a><a href="#memoryPanel">共同记忆</a><a href="#mediaPanel">通话与语音</a></nav>
+<div class="row" id="overview"><h2>聊天概览</h2><div class="overviewActions"><button id="print">编辑纪念页与导出 PDF</button><button id="annualPosterBtn" class="light">生成年度回忆海报</button><button id="openWrapped" class="light">故事幻灯片与长图</button><button class="light" id="clear">清除本次结果</button></div></div>
+<p id="audit"></p>
+<div class="row"><label>从 <input type="date" id="from"></label><label>至 <input type="date" id="until"></label><button class="light" id="reset">全部日期</button></div>
+<div id="chartPreferences"><label>图表主色 <input type="color" id="primary" value="#356a90"></label><label>对照色 <input type="color" id="secondary" value="#b84969"></label><button id="defaultColors" class="light">还原配色</button><p class="note">拖动画面平移，Ctrl + 滚轮缩放。日期图可直接拖选，按住 Shift 拖动平移。每张图的日期按钮同步更新全部统计。</p></div>
+<div class="stats"><div>消息数<strong id="total"></strong></div><div>活跃天数<strong id="active"></strong></div><div>最长连续<strong id="kpiStreak"></strong></div><div>单日最高<strong id="peak"></strong></div><div>语音消息<strong id="kpiVoice"></strong></div><div>通话记录<strong id="kpiCalls"></strong></div></div>
+<p id="split"></p><p id="types" class="note"></p>
+<div id="splitVisual" class="visualCard" hidden></div>
+<div id="compositionVisual" class="visualCard" hidden></div>
+<div id="annualPosterPanel" class="visualCard posterStudio" hidden>
+<div class="visualHeader"><div><h3>年度聊天回忆海报</h3><small>按年份汇总全年聊天足迹、作息指纹与高频记忆词 · 纯本地渲染</small></div><button id="posterClose" class="light" type="button">收起海报</button></div>
+<div class="posterStudioGrid">
+<div class="posterControls">
+<div class="posterGroup">
+<div class="posterControlRow">
+<label>选择年份<select id="posterYearSelect" aria-label="选择海报年份"></select></label>
+<label>导出清晰度<select id="posterScale" aria-label="选择海报导出清晰度"><option value="2" selected>2× 高清 (1440px)</option><option value="3">3× 印刷级 (2160px)</option></select></label>
+</div>
+<label>封面导语（可选）<input id="posterHeadline" maxlength="32" autocomplete="off" placeholder="这一年，我们把日常写成了长信"></label>
+<div class="posterControlRow">
+<label>落款署名（可选）<input id="posterSignature" maxlength="20" autocomplete="off" placeholder="例如 致：我们"></label>
+<label>底部寄语（可选）<input id="posterDedication" maxlength="32" autocomplete="off" placeholder="把普通的日子，认真收藏。"></label>
+</div>
+</div>
+<div class="posterGroup">
+<div class="posterThemeField"><span>纸张版式</span><div class="posterThemeGroup" role="group" aria-label="海报版式"><button type="button" data-poster-theme="warm" aria-pressed="true">典藏暖纸</button><button type="button" data-poster-theme="gallery" aria-pressed="false">素笺画报</button><button type="button" data-poster-theme="celadon" aria-pressed="false">月白青瓷</button><button type="button" data-poster-theme="midnight" aria-pressed="false">夜读墨韵</button></div></div>
+<div class="posterControlRow">
+<label>装帧边框<select id="posterFrame" aria-label="选择装帧边框"><option value="hairline" selected>单线细框</option><option value="double">双线典藏</option><option value="minimal">极简无框</option></select></label>
+<label>排印字体<select id="posterFont" aria-label="选择排印字体"><option value="editorial" selected>刊物混排</option><option value="serif">典雅衬线</option><option value="sans">现代无衬线</option></select></label>
+</div>
+<div class="posterControlRow">
+<label>双色方案<select id="posterPalette" aria-label="选择双色方案"><option value="sync" selected>跟随全页</option><option value="retro">复古红蓝</option><option value="forest">松烟玫瑰</option><option value="twilight">暮山琥珀</option></select></label>
+<label>纸面光晕<select id="posterGlow" aria-label="选择纸面光晕"><option value="1" selected>柔和晕染</option><option value="0">纯净素纸</option></select></label>
+</div>
+</div>
+<div class="posterGroup">
+<div class="posterThemeField"><span>显示版面模块</span>
+<div class="posterChecks">
+<label class="posterCheck"><input type="checkbox" id="posterSecSplit" checked> 双方占比与构成</label>
+<label class="posterCheck"><input type="checkbox" id="posterSecRhythm" checked> 作息指纹与习惯</label>
+<label class="posterCheck"><input type="checkbox" id="posterSecLexicon" checked> 高频词与 Emoji</label>
+</div>
+</div>
+<div class="posterExportRow"><button id="posterExportPNG" type="button">导出 PNG 海报</button><button id="posterExportSVG" class="light" type="button">导出 SVG</button><button id="posterResetStyle" class="light" type="button">还原样式</button></div>
+<p id="annualPosterStatus" class="note" role="status"></p>
+</div>
+</div>
+<div class="posterPreviewStage">
+<div class="posterPreviewBar"><span id="posterSpecMeta" class="posterSpecMeta"></span><button id="posterZoomToggle" type="button" class="light" aria-pressed="false">放大细看</button></div>
+<div class="posterPreviewWrap"><div id="annualPosterPreview"></div></div>
+</div>
+</div>
+</div>
+<div id="rhythmPanel" hidden>
+<small>01　/　WEEKLY RHYTHM</small>
+<h2>一周里的每个小时</h2>
+<p id="rhythmSummary"></p>
+<div class="row">
+<div><button data-graph="0">小时趋势</button><button data-graph="1">星期对比</button><button data-graph="2">热力图</button><button data-graph="3">类型占比</button><button data-graph="4">昼夜玫瑰图</button></div>
+<select id="rhythmSide" aria-label="热力图收发方向"><option value="0">合计</option><option value="1">发出</option><option value="2">收到</option></select>
+<div><button id="saveSVG" class="light">SVG</button><button id="savePNG" class="light">PNG</button></div></div>
+<div class="graphScroll"><div class="rhythmGraph"><canvas id="rhythmChart"></canvas><div id="hits"></div></div></div>
+<div class="row"><p id="probe" role="status"></p><label>缩放 <input id="graphZoom" type="range" min="100" max="240" value="100" step="10"></label></div>
+<p class="note">随上方日期联动，按 UTC+8 累计，排除系统记录。首末条按自然日计算，同秒按导出顺序。峰值并列取周内最早。发出与收到按导出方向分组，群聊收到项合并所有其他人。</p>
+<div id="sideCompositionVisual" class="visualCard" hidden></div>
+<div id="dayEdgeVisual" class="visualCard" hidden></div>
+</div>
+<div class="row"><h2 id="habitPanel">交流习惯</h2><label>分段间隔 <select id="gap"><option>30</option><option selected>60</option><option>120</option></select> 分钟</label></div>
+<p id="habits"></p>
+<div id="habitCards" class="visualCard" hidden></div>
+<div id="awardsVisual" class="visualCard" hidden></div>
+<p class="note">排除系统消息。选区首条算一段的开始，之后相邻消息间隔达到设定值就另起一段。换人间隔只统计同段内相邻发送者不同的消息，不代表实际回复用时。</p>
+<div class="row"><h2 id="calendarPanel">聊天日历</h2><label>缩放 <input id="zoom" type="range" min="7" max="26" value="10"></label></div>
+<p class="note">每列一周，从周一到周日。深色表示记录较多，浅灰表示导出中没有记录。点击选一天，拖选日期范围。</p>
+<div id="calendar"></div><p id="hover"></p>
+<div id="annual" hidden>
+<div class="row"><h2>这一年的日子</h2><div><select id="year" aria-label="浏览年份"></select><button id="wholeYear" class="light">选中全年</button></div></div>
+<p id="yearSummary"></p>
+<p class="note">全年概览含系统消息，按全年最高值着色。点击月份或日期筛选，细框标出选区内有记录的日期。灰色表示导出中没有记录。</p>
+<div id="months"></div><p id="dateProbe" role="status"></p>
+</div>
+<div id="expression">
+<small>03　/　WORDS OVER TIME</small>
+<h2>日常与情绪表达</h2>
+<div class="row"><select id="phraseSet" aria-label="词组类别"></select><select id="phraseSide" aria-label="表达方向"><option value="0">全部方向</option><option value="1">发出</option><option value="2">收到</option><option value="3">方向未知</option></select>
+<select id="unit" aria-label="表达单位"><option value="percent">月内占比</option><option value="count">消息条数</option></select></div>
+<input id="phraseWords" maxlength="300" autocomplete="off" spellcheck="false" aria-label="要跟踪的词语">
+<div class="row"><button id="trackRun">查看月度趋势</button><button id="topicRun" class="light">查看常聊话题分布</button><button id="trackClear" class="light">清空趋势和原文</button></div>
+<p class="note">用空格或逗号分隔，最多 16 个词，每词最多 16 个字符。每条非空纯文本只计一次。只列有文本的月份，首尾月按选区计算。条形按各月最高值缩放，合计只显示数字。</p>
+<p class="note">前面紧邻“不、没、别”等词的命中单列复核。同一条里有直接命中时按直接命中算。无法可靠识别反讽、引用或复杂否定，不推断真实情绪。点击条目会显示原文。</p>
+<p id="trackStatus" role="status"></p>
+<div id="topicVisual" class="visualCard" hidden></div>
+<div id="trackResult" hidden><div id="trackMonths"></div><div id="wordSeriesVisual" class="visualCard"></div></div>
+</div>
+<div id="storyPanel">
+<small>04　/　STORIES IN THE ARCHIVE</small>
+<div class="row"><h2>我们的 100 个小发现</h2><button id="forgetStories" class="light">隐藏并清空发现</button></div>
+<p>从聊天的日期、次数和用词里，找几件值得写下来的小事。</p>
+<label>想找的称呼或短语 <input id="storyTerms" maxlength="300" autocomplete="off" spellcheck="false" placeholder="可选，用逗号分隔"></label>
+<p class="note">最多 12 个词，每个不超过 16 个字符。按字面查找，也会查找早安、晚安等日常用语。勾选下方选项可能显示私人词语。</p>
+<div class="row"><label><input id="mineTopics" type="checkbox"> 也找出常在同一天提及的词</label><button id="storyRun">在本机寻找故事</button></div>
+<p class="note">按 UTC+8 统计当前选区，排除系统消息。首次仅限选区，并列取最早，同秒按导出顺序。相同来源记录组合只保留一项，最多 100 项。提及不代表事件发生。</p>
+<p id="storyStatus" role="status"></p>
+<div id="storyResults" hidden>
+<div class="row"><select id="storyGroup" aria-label="按发现类型筛选"></select><select id="storyOrder" aria-label="发现排序"><option>推荐顺序</option><option>按日期从早到晚</option><option>按日期从晚到早</option><option>按纪念评分从高到低</option></select><button id="storyScore" type="button" class="light">AI 智能评分与分类</button><button id="storyCompose">选取时间故事并排版</button><button id="storyEdit" class="light">打开纪念刊</button></div>
+<p class="note">一键排版从全部发现中选取最多三个对话或日历故事，按时间加入。连续无照片故事每页最多三条。手动加入时包含说明中的关键词及来源序号，不附聊天原文。写作提示只在这里显示。可在纪念刊中改写、配照片和排序，故事页不写入普通草稿。</p>
+<div id="storyCards"></div><button class="light" id="moreStories">再看六条</button>
+</div></div>
+<div class="row"><h2 id="memoryPanel">共同记忆</h2><button id="conceal" class="light">隐藏并清空检索</button></div>
+<div id="discovery">
+<small>02　/　WORDS WE SHARE</small>
+<h2>我们常说的话</h2>
+<p class="note">只在本机分析选区内的非空纯文本。生成后可能显示姓名、地点及私人用语，默认不加入纪念刊。</p>
+<div class="preferences"><label>优先展示的称呼或短语<input id="keep" autocomplete="off" spellcheck="false" maxlength="340" placeholder="例如 小熊、一起旅行"></label>
+<label>从结果排除的词<input id="omit" autocomplete="off" spellcheck="false" maxlength="340" placeholder="例如 公司、明天"></label></div>
+<div class="row"><label><input id="filter" type="checkbox" checked> 过滤常见虚词</label><button id="discover">生成词云与共同记忆</button></div>
+<p class="note">空格或逗号分隔，各取前 20 个有效词，每词最多 16 个字符。优先词按原文子串匹配，排除词按完整词匹配。排除优先。</p>
+<p id="insightStatus" role="status"></p>
+<div id="findings" hidden>
+<div class="row"><select id="side" aria-label="词云方向"></select>
+<select id="cloudShape" aria-label="词云形状"><option value="oval">椭圆排版</option><option value="heart">爱心排版</option></select>
+<select id="palette" aria-label="词云配色"><option value="0">山茶</option><option value="1">湖畔</option><option value="2">墨色</option></select>
+<div><button class="light" id="cloudSVG">SVG</button><button class="light" id="cloudPNG">PNG</button></div></div>
+<div id="cloud"></div><p id="wordProbe" role="status"></p>
+<p class="note">每词每条消息只计一次，最多展示 50 词。点击词语可在整个日期选区按字面检索，结果可能多于分词命中数。</p>
+<h2>各自的表达习惯</h2><div id="language"></div>
+<p class="note">占比按各组非空纯文本条数计算。字数按非空白 Unicode 码点计。笑声指连续两个以上同样的哈、嘿、嘻或呵。图形符号按 Unicode Extended_Pictographic 识别。群聊的收到项合并所有其他人。</p>
+<div id="emojiPanel" class="visualCard" hidden></div>
+<div id="contrast"></div>
+<h2>在同一天提起</h2><p class="note">按共同提及天数排列，最多列出 30 个词，优先词排在前面。仅展示有两个不同稳定发送者标识的记录，默认隐藏原文。相同词语不能证明共同经历。</p>
+<div id="topics"></div><button class="light" id="moreTopics">查看更多</button>
+</div></div>
+<p class="note">在所选日期内按字面检索文本，每条消息只计一次。留空可浏览全部记录。关键词命中不能证明事件发生。</p>
+<input id="query" type="search" autocomplete="off" spellcheck="false" placeholder="输入词语或称呼" aria-label="关键词"><button id="search">检索</button>
+<div><button data-term="早安" class="light">早安</button><button data-term="晚安" class="light">晚安</button><button data-term="吃饭" class="light">吃饭</button><button data-term="睡觉" class="light">睡觉</button><button id="popular" class="light">显示高频词</button></div>
+<p id="matches" aria-live="polite"></p><div id="words"></div>
+<button id="reveal" hidden>显示原文片段</button> <button id="scoreExcerpts" type="button" class="light" hidden>AI 智能评分与语境复核</button>
+<p id="picked" class="note" aria-live="polite"></p><p id="excerptDecisionStatus" class="note" role="status"></p><div id="excerpt"></div><div hidden id="nav"><button id="prev">上一页</button><span id="position"></span><button id="next">下一页</button></div>
+<div id="decisionStudio" class="visualCard">
+<div class="visualHeader"><div><h3>记忆片段智能分拣与评分</h3><small>快速完成入选判定（是/否）、主题归档与 0–3 分纪念价值量表打分</small></div><div class="decisionHeadBtns"><button id="decisionLoadSample" type="button" class="light">载入示例片段</button><button id="decisionLoadExcerpts" type="button" class="light">导入当前检索原文</button></div></div>
+<textarea id="decisionInput" rows="4" maxlength="12000" autocomplete="off" spellcheck="false" placeholder="每行粘贴一条需要筛选归档的对话或回忆片段（最多 20 条）…"></textarea>
+<div class="row decisionBar"><button id="runDecisionBtn" type="button">智能分类与评分</button><button id="decisionClearBtn" type="button" class="light">清空</button></div>
+<p class="note">隐私说明：默认完全在本机离线分析；仅在你主动点击评分按钮时，将上方框内或你明确勾选的少量片段提交至服务端判定接口进行分类与打分。</p>
+<p id="decisionStatus" class="note" role="status"></p>
+<div id="decisionFilters" class="decisionFilters" role="group" aria-label="按分类筛选结果"></div>
+<div id="decisionResults" class="decisionResults"></div>
+</div>
+<h2 id="mediaPanel">音视频通话与语音消息</h2>
+<p id="calls"></p><p class="note">按记录时间统计，无法从占位符确认接通状态或通话时长。</p>
+<div id="callHours"></div><p id="callDetail" class="note"></p>
+<p id="voiceTime"></p>
+<input id="wav" type="file" webkitdirectory multiple hidden>
+<button id="loadAudio" class="light" hidden>选择 audio 文件夹，核算语音时长</button>
+<p id="audioState" role="status"></p>
+<p class="note">可选。导入 JSON 后，选择同一份导出中 assets 目录下的 resources / audio。仅在本机读取文件头，不播放、不转写。未测时长不按零计算。</p>
+<div id="mediaMonthlyVisual" class="visualCard" hidden></div>
+<h2>每日消息量</h2><p class="note">总量含系统记录。按 UTC+8 统计，图中仅列有消息的日期。点击柱子查看单日，拖选连续区间。</p>
+<div id="bars"></div><p id="detail"></p>
+<h2>一天中的消息分布</h2><div id="hours"></div><p id="clock" class="note"></p>
+<details><summary>所选日期的发送者与消息类型（展开会显示身份信息）</summary><p id="counts"></p></details>
+</article>
+<footer>Every Message Tells a Story.</footer>
+</main>
+<div id="studio" hidden>
+<div class="row"><button id="back" class="light">← 返回分析</button><b>Love<i>Paper</i></b><button id="docx" class="light">导出 Word</button><button id="export">打印 / 保存 PDF</button></div>
+<div class="workspace">
+<aside>
+<h2>编辑纪念刊</h2>
+<div class="projectBox">
+<b>作品工程</b>
+<p class="note">保存全部编辑、故事、照片、摘录位置和语音时长，包含选区外的纪念内容。重新导入同一聊天文件后可打开。</p>
+<label>工程密码（可选）<input id="projectPass" type="password" maxlength="128" autocomplete="new-password" placeholder="留空将保存为明文"></label>
+<p class="note">加密后无法找回密码。工程不打包原聊天文件。手写文字、照片和故事可能含隐私。</p>
+<button id="saveProject">保存工程</button><button id="openProject" class="light">打开工程</button>
+<input id="projectFile" type="file" accept=".lovepaper" hidden>
+<p id="projectStatus" role="status"></p>
+<div id="applyBox" hidden><button id="applyProject">替换当前编辑</button><button id="discardProject" class="light">取消</button></div>
+</div>
+<button id="saveDraft" class="light">保存草稿</button><button id="restore" class="light">载入草稿</button>
+<input id="draftFile" type="file" accept=".json" hidden>
+<p id="draftStatus" role="status" class="note"></p>
+<p class="note">草稿包含手写文字、日期与文件指纹。仅可在重新导入同一文件后使用。载入会替换当前编辑。</p>
+<label>模板<select id="theme">
+<option value="nature">Love Nature</option><option value="story">Love Story</option>
+<option value="minimal">Minimal</option><option value="data">Data Journal</option>
+</select></label>
+<div class="typeSettings">
+<label>字体<select id="font"><option value="auto">跟随模板</option><option value="song">宋体</option><option value="hei">微软雅黑</option><option value="kai">楷体</option></select></label>
+<label>正文<select id="size"><option value="10">10 pt</option><option selected value="11">11 pt</option><option value="12">12 pt</option></select></label>
+<label>标题色<select id="accent"><option value="auto">默认</option><option value="forest">松绿</option><option value="rose">玫瑰</option><option value="ink">墨灰</option><option value="ocean">深蓝</option></select></label>
+</div>
+<label>标题<input id="headline" maxlength="20" value="有消息的那些天" autocomplete="off"></label>
+<label>寄语 · 可选<textarea id="dedication" rows="3" maxlength="80" autocomplete="off" placeholder="写一句想留下的话"></textarea></label>
+<h3>版式与内容</h3>
+<label>正文布局<select id="columns"><option value="1">单栏</option><option value="2">双栏</option></select></label>
+<label>页边距<select id="inset"><option value="18">标准</option><option value="13">紧凑</option><option value="23">宽松</option></select></label>
+<p class="note">拖动章节调整顺序，可新增文字块，选择独占一行或另起一页。过长文字自动续排。图表和照片保留整块。</p>
+<label>双栏左侧宽度（右侧自动补齐）<input id="splitWidth" type="range" min="35" max="65" value="50" step="1"><output id="splitLabel">50% / 50%</output></label>
+<p class="note">拖动下方条目调整版面先后，隐藏的部分保留位置。</p>
+<div id="pageOrder"></div>
+<button id="newBlock" class="light">＋ 文字块</button>
+<h3>章节与顺序</h3>
+<div id="sections"></div>
+<h3><label><input type="checkbox" id="expanded" checked> 交流节奏页</label></h3>
+<label>我的后记<textarea id="reflection" maxlength="12000" rows="5" autocomplete="off"></textarea></label>
+<p class="note">调整日期会更新统计并保留手写内容。清除数据、重新导入或刷新会丢弃编辑。</p>
+<h3><label><input type="checkbox" id="withRhythm"> 增加一页 · 一周里的每个小时</label></h3>
+<p class="note">选区内有非系统消息时，加入小时趋势、星期对比与热力图。</p>
+<h3><label><input type="checkbox" id="withTypes"> 增加一页 · 消息的不同形式</label></h3>
+<h3>故事、照片与聊天摘录</h3>
+<p class="note">在分析页显示原文后，逐条选择「加入纪念刊」。故事页仅在生成时的日期和分段间隔下导出，照片页不跟随日期，摘录页只在记录属于选区时导出。草稿不含这些页及其说明，载入草稿前请先导出并移除这些页。</p>
+<input id="newPhoto" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+<button id="addPhoto">新增照片页</button><button class="light" id="removeAlbum">清空纪念页</button>
+<p id="albumStatus" role="status"></p><div id="albumCards"></div>
+<p id="fit" role="status"></p>
+</aside>
+<div id="paperFrame"><div id="journal"></div></div>
+</div></div>
+<div id="wrappedStudio" hidden>
+<div class="wrappedTop row"><button id="wrappedBack" class="light" type="button">← 返回分析</button><b>Love<i>Paper</i></b><div class="wrappedTopActions"><button id="wrappedZoom" class="light" type="button" aria-pressed="false">放大视图</button><button id="wrappedAutoplay" class="light" type="button" aria-pressed="false">自动放映</button><button id="wrappedFullscreen" class="light" type="button" aria-pressed="false">全屏演示</button><button id="wrappedSlideSVG" class="light" type="button">当前页 SVG</button><button id="wrappedSlidePNG" class="light" type="button">当前页高清图</button><button id="wrappedLongPNG" type="button">导出完整长图海报</button></div></div>
+<p id="wrappedStatus" role="status" class="note"></p>
+<div id="wrappedTabs" class="wrappedTabs" role="tablist" aria-label="故事页导航"></div>
+<div id="wrappedProgress" class="wrappedProgress" aria-hidden="true"><span></span></div>
+<div class="wrappedStageWrap"><button id="wrappedPrev" class="light" type="button" aria-label="上一页">‹</button><div id="wrappedStage" tabindex="0" aria-label="故事幻灯片舞台，支持左右键或滑动翻页"><div class="wrappedZoomLayer"></div></div><button id="wrappedNext" class="light" type="button" aria-label="下一页">›</button></div>
+<p id="wrappedCounter" class="note wrappedCounter"></p>
+</div>
+<script type="module" src="./src/page.js"></script></body></html>

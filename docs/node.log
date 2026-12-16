@@ -1,0 +1,18 @@
+
+> lovepaper@0.1.0 test
+> node --test test/core.test.js
+
+✔ synthetic JSON and BOM CRLF JSONL agree (1.0829ms)
+✔ unordered records, midnight, identity and Unicode (7.4541ms)
+✔ fixed offset and half-open window (0.8005ms)
+✔ bad seconds, fallback identity, count mismatch (0.3535ms)
+✔ reject unsupported and corrupt files without echoing text (0.4279ms)
+✔ external adapter and empty session (0.1827ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 98.8695

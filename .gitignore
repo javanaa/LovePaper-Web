@@ -1,0 +1,27 @@
+node_modules/
+private/
+imports/
+*.jsonl
+*.json
+!package.json
+!package-lock.json
+*.csv
+*.zip
+*.db
+.env*
+/output/
+/runtime/
+/cache/
+/logs/
+/dist/
+/tools/local/
+
+# Personal references and exported works
+/参考图/
+*.lovepaper
+*.docx
+*.pdf
+*.xlsx
+/LovePaper-*.png
+/LovePaper-*.svg
+/public/assets/aistudio/

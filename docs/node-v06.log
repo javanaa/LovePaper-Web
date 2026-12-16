@@ -1,0 +1,29 @@
+> lovepaper@0.6.0 test
+> node --test test/core.test.js test/review.test.js test/file.test.js test/format.test.js
+
+✔ synthetic JSON and BOM CRLF JSONL agree (2.2589ms)
+✔ unordered records, midnight, identity and Unicode (7.4461ms)
+✔ fixed offset and half-open window (0.6026ms)
+✔ bad seconds, fallback identity, count mismatch (0.2148ms)
+✔ reject unsupported and corrupt files without echoing text (0.257ms)
+✔ external adapter and empty session (0.0986ms)
+✔ synthetic bytes: split emoji, BOM, CRLF, blank lines, JSON fallback (27.52ms)
+✔ stream errors are redacted and preserve physical lines (0.9559ms)
+✔ synthetic Moect CSV handles quotes, newlines, weak identity and UTC+8 (4.0792ms)
+✔ nested ZIP ignores media, checks content and rejects ambiguous archives (17.2527ms)
+✔ system records never inflate participants, even with a real sender ID (1.5086ms)
+✔ conversation gap, date boundary, unknown identity and turn median (0.9462ms)
+✔ literal search, shared day, stable indices, context and word counts (5.2551ms)
+✔ content detection, independent totals and stable source indices (9.4915ms)
+✔ invalid row stays in source census and blocks discoveries (0.4782ms)
+✔ synthetic voice, image and unfamiliar kind survive without paths (0.2267ms)
+✔ literal evidence only, same day and distinct authors, ordered by time (0.3429ms)
+✔ synthetic 100000 rows with known sender distribution (185.6036ms)
+ℹ tests 18
+ℹ suites 0
+ℹ pass 18
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 297.1667
