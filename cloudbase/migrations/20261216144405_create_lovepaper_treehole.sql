@@ -123,6 +123,7 @@ language plpgsql
 security definer
 set search_path = public, pg_catalog
 as $$
+declare
   v_dev text := btrim(coalesce(p_device, ''));
   v_count integer;
   v_avg numeric;
@@ -155,6 +156,7 @@ language plpgsql
 security definer
 set search_path = public, pg_catalog
 as $$
+declare
   v_dev text := btrim(coalesce(p_device, ''));
   v_content text := btrim(coalesce(p_content, ''));
   v_nick text := btrim(coalesce(p_nickname, ''));
@@ -241,6 +243,7 @@ language plpgsql
 security definer
 set search_path = public, pg_catalog
 as $$
+declare
   v_dev text := btrim(coalesce(p_device, ''));
   v_count integer;
   v_id bigint;
@@ -275,6 +278,7 @@ language plpgsql
 security definer
 set search_path = public, pg_catalog
 as $$
+declare
   v_dev text := btrim(coalesce(p_device, ''));
   v_reason text := left(btrim(coalesce(p_reason, '')), 200);
   v_count integer;

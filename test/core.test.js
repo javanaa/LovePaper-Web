@@ -493,7 +493,7 @@ test('static builder produces self-contained subpath-safe dist bundle',async()=>
     assert.ok(res.files.includes('src/page.js'))
     assert.ok(res.files.includes('node_modules/fflate/esm/browser.js'))
     const html=readFileSync(join(tmp,'index.html'),'utf8')
-    assert.ok(html.includes('href="./style.css"'))
+    assert.match(html, /href="\.\/style\.css(?:\?[^"#]+)?"/)
     assert.ok(html.includes('src="./src/page.js"'))
     assert.equal(html.match(/name="lovepaper-mode"/g)?.length,1)
     assert.ok(!html.includes('href="/style.css"'))
