@@ -133,7 +133,7 @@ summary{cursor:pointer}#drop.over{outline:3px solid #964d42}
 .coverArt{position:absolute;z-index:-1;width:43%;right:0;top:50%;transform:translateY(-50%)}
 #drop h1{line-height:1.3;font-size:clamp(32px,4.5vw,50px);margin:20px 0}
 #drop .note{font-size:12.5px}
-main:has(article:not([hidden])) #drop{display:none}
+main:has(article:not([hidden])) #drop,main:has(article:not([hidden])) .noobGuide{display:none}
 main:has(article:not([hidden])) #status{margin-top:12px;font-size:14px}
 nav{position:sticky;top:0;z-index:20;background:rgba(250,248,242,.92);backdrop-filter:blur(8px);display:flex;gap:18px;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid rgba(35,60,56,.12);margin-bottom:18px}
 nav a{color:#31534f;text-decoration:none;font-size:14.5px;white-space:nowrap;border-bottom:1.5px solid transparent;padding-bottom:2px;transition:color .15s ease,border-color .15s ease}
@@ -440,10 +440,29 @@ html[data-custom=yes] #journal .plot .high{background:var(--other)}
 .decisionMeter span{display:block;height:100%;border-radius:4px;background:#356a90;transition:width .25s ease}
 .decisionMeter span.muted{background:#97a29e}
 .wrappedCounter{text-align:center}
-.noobGuide{max-width:660px;margin:14px auto 0;text-align:left;background:#fffdf9;border:1px solid rgba(35,60,56,.14);border-radius:10px;padding:10px 16px;font-size:13.5px;color:#3c4f4b}
+.noobGuide{margin:18px 0 12px;text-align:left;background:#fffdf9;border:1px solid rgba(35,60,56,.14);border-radius:12px;padding:13px 20px;font-size:13.5px;color:#3c4f4b}
 .noobGuide summary{font-weight:600;color:#24483f;user-select:none}
 .noobGuide[open] summary{margin-bottom:8px;padding-bottom:6px;border-bottom:1px solid rgba(35,60,56,.1)}
 .noobGuide ol{margin:0;padding-left:20px;line-height:1.7}
 .noobGuide li+li{margin-top:4px}
 .noobGuide b{font-family:inherit;font-size:inherit;letter-spacing:0;color:#24483f;font-weight:600}
+.noobGuide i{font-style:normal;color:#6c5c52}
 .noobGuide code{background:#f1ece2;padding:1px 5px;border-radius:4px;font-size:12.5px}
+.wechatFlow{margin-top:10px;padding-top:10px;border-top:1px dashed rgba(35,60,56,.16)}
+.wechatFlow summary{font-size:13px;color:#964d42;font-weight:600;cursor:pointer;user-select:none}
+.noobGuide .wechatFlow[open] summary{margin-bottom:8px;padding-bottom:0;border-bottom:0}
+.wechatDiagram{display:block;width:100%;height:auto;margin:6px 0 10px}
+.wechatSteps{display:flex;flex-direction:column;gap:8px;font-size:12.8px;line-height:1.65;color:#3c4f4b}
+.wechatCompare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.wechatCompare span{padding:7px 10px;border-radius:7px;font-size:12.5px;line-height:1.55}
+.pickYes{background:#eef4f0;border:1px solid rgba(36,72,63,.2);color:#1f433a}
+.pickNo{background:#faf0ee;border:1px solid rgba(150,77,66,.22);color:#7d3a30}
+.guideLinks{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding-top:2px}
+.guideBtn{display:inline-flex;align-items:center;padding:6px 13px;border:1px solid rgba(36,72,63,.28);border-radius:7px;background:#fffdf9;color:#24483f;font-size:12.8px;font-weight:600;text-decoration:none;transition:background-color .16s ease,color .16s ease,border-color .16s ease}
+.guideBtn:hover{background:#24483f;color:#fffdf9;border-color:#24483f}
+.guideLink{color:#356a90;font-weight:600;text-decoration:underline;text-underline-offset:2px}
+.guideLink:hover{color:#964d42}
+.noobGuide a:focus-visible{outline:2px solid #964d42;outline-offset:2px}
+.wechatNote{margin:0;font-size:12px;color:#697570}
+@media(max-width:600px){.wechatCompare{grid-template-columns:1fr}}
+

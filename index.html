@@ -24,15 +24,68 @@
 <input id="file" type="file" accept=".json,.jsonl,.csv,.zip" hidden>
 <div class="heroActions"><button id="choose">选择聊天文件</button> <button class="light" id="demoRich">体验双人样刊样本</button> <button class="light" id="demo">基础合成样本</button></div>
 <p class="note">JSON · JSONL · CSV · 单份聊天文件的 ZIP（最大 64 MiB）</p>
+</section>
 <details class="noobGuide">
-<summary>第一次用？点这里看 3 步小白指南（含聊天导出方法）</summary>
+<summary>第一次用？点这里看 3 步小白指南（含微信 4.x 导出图解）</summary>
 <ol>
-<li><b>导出聊天文件：</b>微信（Windows 4.x）可用开源工具 <code>Moect</code>（GitHub 搜索 <code>mofan6/Moect</code>）导出单会话主 <code>.json</code> / <code>.jsonl</code> / <code>.csv</code>；Telegram 桌面端右上角菜单选「导出聊天记录」改格式为 <code>JSON</code> 得到 <code>result.json</code>；Discord 可用 <code>DiscordChatExporter</code> 导出单频道 JSON。<i>（注意：不要选合并转发子目录里的 JSON；还没文件可直接点上方<b>「体验双人样刊样本」</b>试玩。）</i></li>
-<li><b>导入分析：</b>把文件拖进这页或点「选择聊天文件」。所有统计、搜词和绘图<b>全部在你自己的设备里完成</b>，断网也能用，不会上传原文。</li>
+<li><b>导出聊天文件：</b>微信（Windows 4.x）可用开源工具 <a class="guideLink" href="https://github.com/mofan6/Moect/releases" target="_blank" rel="noopener noreferrer">Moect ↗</a> 导出单会话主 <code>.json</code>；Telegram 桌面端右上角菜单选「导出聊天记录」改格式为 <code>JSON</code> 得到 <code>result.json</code>；Discord 可用 <code>DiscordChatExporter</code> 导出单频道 JSON。<i>（还没文件可直接点上方<b>「体验双人样刊样本」</b>试玩。）</i></li>
+<li><b>导入分析：</b>把文件拖进上方卡片或点「选择聊天文件」。所有统计、搜词和绘图<b>全部在你自己的设备里完成</b>，断网也能用，不会上传原文。</li>
 <li><b>一键出片：</b>导入后点顶部的<b>「生成年度回忆海报」</b>存高清图、点<b>「故事幻灯片与长图」</b>全屏播放，或点<b>「编辑纪念页与导出 PDF」</b>排版成册并保存 <code>.lovepaper</code> 工程。</li>
 </ol>
+<details class="wechatFlow">
+<summary>微信 4.x 怎么导出？展开看 4 步图解与文件避坑</summary>
+<svg class="wechatDiagram" viewBox="0 0 640 132" role="img" aria-label="微信 4.x 导出 JSON 四步流程图">
+<rect x="1" y="1" width="638" height="130" rx="10" fill="#faf8f2" stroke="#dfd8cb"/>
+<g>
+<rect x="14" y="16" width="136" height="98" rx="8" fill="#fffdf9" stroke="#24483f" stroke-opacity="0.24"/>
+<circle cx="32" cy="34" r="10" fill="#24483f"/><text x="32" y="38" text-anchor="middle" font-size="10.5" font-weight="700" fill="#fffdf9">1</text>
+<text x="48" y="38" font-size="12" font-weight="700" fill="#233c38">登录微信 4.x</text>
+<text x="24" y="61" font-size="10.5" fill="#5b6b66">在 Windows 电脑登录</text>
+<text x="24" y="77" font-size="10.5" fill="#5b6b66">需要导出的微信号</text>
+<text x="24" y="96" font-size="9.5" fill="#964d42">手机记录先迁移到电脑</text>
+</g>
+<path d="M153 65h14m-4-4l4 4-4 4" fill="none" stroke="#964d42" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+<g>
+<rect x="171" y="16" width="138" height="98" rx="8" fill="#fffdf9" stroke="#24483f" stroke-opacity="0.24"/>
+<circle cx="189" cy="34" r="10" fill="#24483f"/><text x="189" y="38" text-anchor="middle" font-size="10.5" font-weight="700" fill="#fffdf9">2</text>
+<text x="205" y="38" font-size="12" font-weight="700" fill="#233c38">连接 Moect</text>
+<text x="181" y="61" font-size="10.5" fill="#5b6b66">点击前往 GitHub 下载</text>
+<a href="https://github.com/mofan6/Moect/releases" target="_blank" rel="noopener noreferrer"><text x="181" y="77" font-size="10.5" fill="#356a90" text-decoration="underline">mofan6/Moect ↗</text></a>
+<text x="181" y="96" font-size="9.5" fill="#5b6b66">本机识别并读取会话</text>
+</g>
+<path d="M312 65h14m-4-4l4 4-4 4" fill="none" stroke="#964d42" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+<g>
+<rect x="330" y="16" width="138" height="98" rx="8" fill="#fffdf9" stroke="#24483f" stroke-opacity="0.24"/>
+<circle cx="348" cy="34" r="10" fill="#24483f"/><text x="348" y="38" text-anchor="middle" font-size="10.5" font-weight="700" fill="#fffdf9">3</text>
+<text x="364" y="38" font-size="12" font-weight="700" fill="#233c38">导出单会话</text>
+<text x="340" y="61" font-size="10.5" fill="#5b6b66">勾选 1 个好友 / 群聊</text>
+<text x="340" y="77" font-size="10.5" fill="#24483f" font-weight="700">格式必选 JSON / JSONL</text>
+<text x="340" y="96" font-size="9.5" fill="#964d42">也可导 CSV 或单文件 ZIP</text>
+</g>
+<path d="M471 65h14m-4-4l4 4-4 4" fill="none" stroke="#964d42" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+<g>
+<rect x="489" y="16" width="137" height="98" rx="8" fill="#fffdf9" stroke="#964d42" stroke-opacity="0.45"/>
+<circle cx="507" cy="34" r="10" fill="#964d42"/><text x="507" y="38" text-anchor="middle" font-size="10.5" font-weight="700" fill="#fffdf9">4</text>
+<text x="523" y="38" font-size="12" font-weight="700" fill="#233c38">拖入主文件</text>
+<text x="499" y="61" font-size="10.5" fill="#5b6b66">选导出文件夹最外层</text>
+<text x="499" y="77" font-size="10.5" fill="#24483f" font-weight="700">单个主 .json 文件</text>
+<text x="499" y="96" font-size="9.5" fill="#5b6b66">语音时长可再选 audio 夹</text>
+</g>
+</svg>
+<div class="wechatSteps">
+<div><b>操作要点：</b>① 若手机里聊天比电脑全，先在手机微信「设置 → 通用 → 聊天记录迁移与备份」迁移到电脑；② 在 Moect 里<b>优先勾选 JSON</b>（保留收发方向与语音索引，统计最准）；③ 导出后若要测语音秒数，保留同目录 <code>resources/audio</code> 文件夹。</div>
+<div class="wechatCompare">
+<span class="pickYes">✓ 正确选文件：导出目录最外层的 <code>对话名.json</code>（或 <code>.jsonl</code> / <code>.csv</code>）</span>
+<span class="pickNo">✕ 不要选这些：<code>attachments/</code> 合并转发子目录 JSON、<code>.xlsx</code>、<code>.html</code>、含多人的总 ZIP</span>
+</div>
+<div class="guideLinks">
+<a class="guideBtn" href="https://github.com/mofan6/Moect/releases" target="_blank" rel="noopener noreferrer">前往 Moect Releases 下载页 ↗</a>
+<a class="guideLink" href="https://github.com/mofan6/Moect" target="_blank" rel="noopener noreferrer">查看 mofan6/Moect 开源仓库与使用说明 ↗</a>
+</div>
+<p class="wechatNote">提示：LovePaper 仅解析本地标准导出文件，不含客户端读取代码；上述链接跳转至第三方开源作者仓库，请在个人合法备份前提下自行获取与使用。</p>
+</div>
 </details>
-</section>
+</details>
 <div role="status" id="status"></div><progress hidden></progress> <button hidden id="stop">取消</button>
 <article hidden>
 <nav><a href="#overview">概览</a><a href="#rhythmPanel">一周节奏</a><a href="#habitPanel">交流习惯</a><a href="#calendarPanel">日历</a><a href="#expression">日常表达</a><a href="#storyPanel">小发现</a><a href="#memoryPanel">共同记忆</a><a href="#mediaPanel">通话与语音</a></nav>
