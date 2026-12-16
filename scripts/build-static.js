@@ -28,6 +28,13 @@ export function buildStatic({rootDir=DEFAULT_ROOT,outDir=join(rootDir,'dist')}={
   if(!existsSync(fflateSrc)) throw new Error('MISSING_FFLATE_BROWSER_MODULE')
   copyFileSync(fflateSrc,join(target,'node_modules','fflate','esm','browser.js'))
 
+  const cardRel=join('assets','aistudio','WYF_original_vector_4x_a62ea42e.png')
+  const cardSrc=join(rootDir,'public',cardRel)
+  if(existsSync(cardSrc)){
+    mkdirSync(join(target,'assets','aistudio'),{recursive:true})
+    copyFileSync(cardSrc,join(target,cardRel))
+  }
+
   // Prevent GitHub Pages Jekyll from ignoring dist/node_modules/
   writeFileSync(join(target,'.nojekyll'),'')
 
