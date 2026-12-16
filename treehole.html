@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LovePaper · 树洞</title>
+<link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./treehole.css">
+<body><main class="thMain">
+<header>
+<a class="thBrandLink" href="./index.html" aria-label="返回 LovePaper 首页"><b>Love<i>Paper</i></b></a>
+<div class="headerMeta"><span class="thBadge">树洞</span><a class="headerLink thHeaderLink" href="./index.html">← 回到 LovePaper</a></div>
+</header>
+
+<p class="thIntro">这里没有登录，也不用报姓名。给 LovePaper 打个分，或者留一句话给后来的人。</p>
+
+<section class="thCard thRateCard" aria-labelledby="thRateTitle">
+<h2 id="thRateTitle">给 LovePaper 打个分</h2>
+<div class="thRateRow">
+<p class="thScoreLine"><output id="thAvg" class="thAvg" aria-live="polite">—</output><span class="thAvgUnit">/ 5</span></p>
+<div>
+<div id="thStars" class="thStars" role="group" aria-label="选择 1 到 5 星评分"></div>
+<p id="thRateMeta" class="note">还没有人评分，来点第一颗星吧。</p>
+</div>
+</div>
+<p id="thRateStatus" class="thStatus" role="status"></p>
+<p class="note thHint">同一浏览器只计一次评分，点星星可以随时改分。</p>
+</section>
+
+<section class="thCard thCompose" aria-labelledby="thComposeTitle">
+<h2 id="thComposeTitle">留一句话</h2>
+<form id="thForm" novalidate autocomplete="off">
+<div class="thFields">
+<label class="thField"><span>称呼（选填）</span>
+<input id="thNick" name="nickname" type="text" maxlength="20" placeholder="匿名访客" autocomplete="off"></label>
+<label class="thField"><span>邮箱（选填，不公开）</span>
+<input id="thEmail" name="email" type="email" maxlength="120" placeholder="仅用于必要时联系" autocomplete="off"></label>
+</div>
+<label class="thField"><span>想说的话</span>
+<textarea id="thContent" name="content" rows="4" maxlength="300" placeholder="比如：哪一页戳中了你，或者想对 LovePaper 说点什么……" required></textarea></label>
+<div class="thFormFoot">
+<small id="thCount" class="thCount" aria-live="off">0 / 300</small>
+<button id="thSubmit" type="submit">放进树洞</button>
+</div>
+</form>
+<p id="thFormStatus" class="thStatus" role="status"></p>
+<p class="note thHint">先发后审：提交后立即展示，被举报满 3 次会转入人工审核并暂时隐藏。邮箱只保存在后台，不会公开展示。</p>
+</section>
+
+<section class="thListWrap" aria-labelledby="thListTitle">
+<div class="thListHead">
+<h2 id="thListTitle">树洞里的留言</h2>
+<small id="thListMeta" class="thListMeta"></small>
+</div>
+<p id="thListStatus" class="thStatus" role="status"></p>
+<div id="thList" class="thList"></div>
+<p id="thEmpty" class="thEmpty" hidden>树洞里还很安静，来做第一个留言的人吧。</p>
+<button id="thMore" class="light thMore" type="button" hidden>加载更多留言</button>
+</section>
+
+<footer class="thFooter">
+<p>每一条留言都会经过人工巡查；请友善发言，不要泄露自己或他人的隐私。</p>
+<p><a class="headerLink thFooterLink" href="./index.html">← 回到 LovePaper · 聊天档案</a></p>
+</footer>
+</main>
+<script type="module" src="./src/treehole.js"></script></body></html>
