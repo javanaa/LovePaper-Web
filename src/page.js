@@ -183,12 +183,14 @@ $('#demo').onclick=()=>{
   }
   load(new Blob([rows.join('\n')]),true)
 }
-if($('#aboutOpenBtn')) $('#aboutOpenBtn').onclick=()=>{
+const openAbout=()=>{
   const box=$('#aboutPaper')
   if(!box) return
   box.open=true
   box.scrollIntoView({behavior:'smooth',block:'nearest'})
 }
+if($('#aboutOpenBtn')) $('#aboutOpenBtn').onclick=openAbout
+if($('#footerAboutBtn')) $('#footerAboutBtn').onclick=openAbout
 if($('#aboutTryDemo')) $('#aboutTryDemo').onclick=()=>$('#demoRich')?.click()
 if($('#demoRich')) $('#demoRich').onclick=()=>{
   const rows=[JSON.stringify({metadata:{application:'Moect',session:'rich-synthetic'}})]
