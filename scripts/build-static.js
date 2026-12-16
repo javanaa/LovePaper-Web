@@ -13,7 +13,7 @@ export function buildStatic({rootDir=DEFAULT_ROOT,outDir=join(rootDir,'dist')}={
 
   let html=readFileSync(join(rootDir,'index.html'),'utf8')
   html=html
-    .replace(/<link rel="stylesheet" href="\.?\/style\.css">/,'<meta name="lovepaper-mode" content="static"><link rel="stylesheet" href="./style.css">')
+    .replace(/<link rel="stylesheet" href="\.?\/style\.css">/,'<meta name="lovepaper-mode" content="static"><link rel="stylesheet" href="./style.css?v=creator-logo-size-1">')
     .replace('src="/src/page.js"','src="./src/page.js"')
   writeFileSync(join(target,'index.html'),html,'utf8')
   copyFileSync(join(rootDir,'style.css'),join(target,'style.css'))
