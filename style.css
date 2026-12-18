@@ -28,6 +28,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 footer{text-align:center;margin:44px 0 14px;font-style:italic;border-top:1px solid var(--hairline);padding-top:24px}
 progress{width:60%;accent-color:var(--accent-clay)}
 .topNav{display:flex;align-items:center;gap:30px;flex:1 1 auto;justify-content:center}
+.siteBar>.topNav:last-child{flex-grow:0}
 .topNav a{color:var(--ink-muted);text-decoration:none;font-size:14px;font-weight:500;white-space:nowrap;flex-shrink:0;padding:4px 0;border-bottom:1.5px solid transparent;transition:color .16s ease,border-color .16s ease}
 .topNav a:hover{color:var(--ink-primary);border-color:var(--accent-clay)}
 .headerCta{margin:0;padding:8px 18px;font-size:13.5px;font-weight:500;min-height:38px;flex-shrink:0}
@@ -236,7 +237,7 @@ summary{cursor:pointer}#drop.over{outline:3px solid #964d42}
 .ledgerCell+.ledgerCell{border-left:1px solid var(--hairline);padding-left:24px}
 .ledgerCell h3{margin:0 0 5px;font-size:16px;font-weight:600;color:var(--ink-primary)}
 .ledgerCell p{margin:0;font-size:13.2px;line-height:1.65;color:var(--ink-muted)}
-main:has(> article:not([hidden])) #drop,main:has(> article:not([hidden])) .noobGuide,main:has(> article:not([hidden])) .showcaseSection,main:has(> article:not([hidden])) .editorialLedger,main:has(> article:not([hidden])) .topNav,main:has(> article:not([hidden])) #headerStartBtn{display:none}
+main:has(> article:not([hidden])) #drop,main:has(> article:not([hidden])) .noobGuide,main:has(> article:not([hidden])) .showcaseSection,main:has(> article:not([hidden])) .editorialLedger,main:has(> article:not([hidden])) .topNav{display:none}
 main:has(> article:not([hidden])) #status{margin:14px 0 6px;font-size:13px;color:var(--ink-muted);letter-spacing:.01em}
 article>nav{position:sticky;top:0;z-index:25;background:var(--surface-glass);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);display:flex;gap:22px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:13px 4px;border-bottom:1px solid var(--hairline);margin-bottom:22px}
 article>nav::-webkit-scrollbar{display:none}
@@ -277,8 +278,8 @@ article [id]{scroll-margin-top:64px}
   .ledgerCell{padding:0}
   .ledgerCell+.ledgerCell{border-left:0;border-top:1px solid var(--hairline);padding-top:14px;padding-left:0}
   .siteBar{flex-wrap:wrap;gap:10px 14px;padding-bottom:10px}
-  .topNav{order:3;flex:1 0 100%;justify-content:flex-start;gap:18px;overflow-x:auto;scrollbar-width:none;padding:9px 2px 2px;border-top:1px solid var(--hairline)}
-  .topNav::-webkit-scrollbar{display:none}
+  .topNav{order:3;flex:1 0 100%;justify-content:space-between;flex-wrap:wrap;gap:6px clamp(8px,3vw,18px);padding:9px 0 2px;border-top:1px solid var(--hairline)}
+  .topNav a{font-size:clamp(13px,3.7vw,14px)}
 }
 @media(max-width:780px){.studioLaunchpad{grid-template-columns:1fr;gap:10px}}
 @media(max-width:760px),(pointer:coarse){

@@ -7,7 +7,7 @@
 | 内容 | 地址 |
 | --- | --- |
 | 树洞页面 | https://javanaa.github.io/LovePaper-Web/treehole.html |
-| 首页入口 | 页头导航「树洞」（`scripts/build-static.js` 在构建时注入） |
+| 首页入口 | 页头导航「树洞（评价与留言）」 |
 | 后端环境 | CloudBase 国内站 · 环境 `wyfnew1-d4gbbnjm857cdc658`（`wyfnew1`，ap-shanghai，免费体验版） |
 | PG REST 基址 | `https://wyfnew1-d4gbbnjm857cdc658.api.tcloudbasegateway.com/v1/rdb/rest` |
 | 服务桥页面 | `https://wyfnew1-d4gbbnjm857cdc658-1380331906.tcloudbaseapp.com/treehole-bridge/bridge.html` |

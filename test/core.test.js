@@ -505,7 +505,19 @@ test('static builder produces self-contained subpath-safe dist bundle',async()=>
     assert.ok(res.files.includes('node_modules/fflate/esm/browser.js'))
     const html=readFileSync(join(tmp,'index.html'),'utf8')
     assert.match(html,/href="\.\/style\.css(?:\?[^"\s]+)?"/)
-    assert.ok(html.includes('href="./treehole.html"'))
+    for(const document of [html,treehole]){
+      const nav=document.match(/<nav class="topNav"[^>]*>([\s\S]*?)<\/nav>/)[1]
+      const links=[...nav.matchAll(/<a href="([^"]+)"[^>]*>([^<]+)<\/a>/g)]
+      const prefix=document===html?'':'./index.html'
+      assert.deepEqual(links.map(([,href,label])=>[href,label]),[
+        [prefix+'#guideSection','上手指南'],
+        [prefix+'#aboutPaper','关于理念'],
+        ['./treehole.html','树洞（评价与留言）']
+      ])
+    }
+    assert.ok(!html.includes('headerStartBtn'))
+    assert.ok(html.includes('id="choose"'))
+    assert.match(html,/<a class="guideBtn" href="https:\/\/[^"]+\/wechat-guide\/"/)
     assert.ok(html.includes('src="./'+entry+'"'))
     assert.ok(html.includes('href="./style.css?v='+modules.slice(4)+'"'))
     assert.equal(html.match(/name="lovepaper-mode"/g)?.length,1)

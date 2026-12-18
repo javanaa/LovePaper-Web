@@ -31,17 +31,7 @@ export function buildStatic({rootDir=DEFAULT_ROOT,outDir=join(rootDir,'dist')}={
   html=html
     .replace(/<link rel="stylesheet" href="\.?\/style\.css">/,'<meta name="lovepaper-mode" content="static"><link rel="stylesheet" href="./style.css">')
 
-  // Navigation entries injected at build so both repos stay in sync.
-  const treeholeEntry='<a class="headerLink" href="./treehole.html" style="text-decoration:none">树洞</a>'
   const wechatGuideUrl='https://wyfnew1-d4gbbnjm857cdc658-1380331906.tcloudbaseapp.com/wechat-guide/'
-  const wechatGuideEntry=`<a class="headerLink" href="${wechatGuideUrl}" target="_blank" rel="noopener noreferrer" style="text-decoration:none">微信导出</a>`
-  const navigation=/<nav class="topNav"[^>]*>[\s\S]*?<\/nav>/
-  html=html.replace(navigation,nav=>{
-    let extra=''
-    if(!nav.includes('href="./treehole.html"')) extra+=treeholeEntry
-    if(!nav.includes('wechat-guide/')) extra+=wechatGuideEntry
-    return nav.replace('</nav>',extra+'</nav>')
-  })
   // Point the WeChat export guide buttons to the domestic CloudBase guide page.
   html=html.replace(
     '<a class="guideBtn" href="https://github.com/mofan6/Moect/releases" target="_blank" rel="noopener noreferrer">前往 Moect Releases 下载页 ↗</a>',

@@ -265,13 +265,11 @@ $('#demo').onclick=()=>{
   }
   load(new Blob([rows.join('\n')]),true)
 }
-if($('#headerStartBtn')) $('#headerStartBtn').onclick=()=>$('#file')?.click()
-if($('#aboutOpenBtn')) $('#aboutOpenBtn').onclick=e=>{
-  const box=$('#aboutPaper')
-  if(!box) return
-  e.preventDefault()
-  box.open=true
-  box.scrollIntoView({behavior:'smooth',block:'nearest'})
+for(const link of document.querySelectorAll('.topNav a[href^="#"]')){
+  const section=document.getElementById(link.hash.slice(1))
+  if(!section) continue
+  if(location.hash===link.hash) section.open=true
+  link.addEventListener('click',()=>{section.open=true})
 }
 for(const btn of document.querySelectorAll('[data-launch-demo]')){
   btn.addEventListener('click',()=>{

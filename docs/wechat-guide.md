@@ -10,7 +10,7 @@
 | 国内镜像（Windows 安装版 v2.0.0） | 同目录下 `/mirror/Moect-2.0.0-Setup-x64.exe` |
 | Moect 官方发布页 | https://github.com/mofan6/Moect/releases |
 | 官网 | https://mofan6.github.io/moect/ |
-| 首页入口 | `scripts/build-static.js` 构建时向首页 header 注入「微信导出」，并把首页微信指南按钮指向接入页 |
+| 首页入口 | 「上手指南」中的微信导出说明，静态构建时将下载按钮指向接入页 |
 
 ## 页面内容
 
