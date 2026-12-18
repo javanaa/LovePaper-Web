@@ -56,4 +56,4 @@ curl -I https://wyfnew1-d4gbbnjm857cdc658-1380331906.tcloudbaseapp.com/wechat-gu
 2. 更新 `index.html` 中版本号、文件大小、SHA-256、三个官方下载链接。
 3. 重新下载镜像、校对哈希并 `tcb hosting deploy`；旧版安装包文件可保留或删除（新版本文件名不同，不会覆盖）。
 4. 首页入口由 `scripts/build-static.js` 构建时注入（指向 CloudBase 接入页），公开仓库 `LovePaper-Web` 需在 GitHub Actions 手动运行 Deploy Static Site to GitHub Pages。
-5. 私有仓库 `Jose-Moore` 的同步流程会同步 `scripts/build-static.js`、`index.html` 等；如更新这些文件需同步到私有源，避免下次同步回退。
+5. 私有仓库 `Jose-Moore` 的同步流程只覆盖 `index.html`、`style.css`、`src/*.js`、`treehole.*` 等白名单文件，**不包含** `scripts/build-static.js` 和云开发目录，因此不会覆盖公开仓的首页注入逻辑与接入页源码；官网首页内容仍以私有源同步的 `index.html` 为基础，再经公开仓的 `scripts/build-static.js` 注入入口。
