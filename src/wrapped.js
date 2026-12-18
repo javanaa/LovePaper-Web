@@ -462,7 +462,26 @@ async function svgToImage(svgText){
   return img
 }
 
+let storySession=0
+let preparing=false
+let pendingExport=null
+
+function exportWhenReady(button,run){
+  button.onclick=()=>{
+    if(preparing){
+      pendingExport=run
+      $('#wrappedStatus').textContent='正在生成故事卡，完成后将自动导出「'+button.textContent+'」。'
+      return
+    }
+    if(slides.length) run()
+    else $('#wrappedStatus').textContent='故事卡暂不可用，请返回分析后重新打开。'
+  }
+}
+
 export function closeWrapped(){
+  storySession++
+  preparing=false
+  pendingExport=null
   stopAutoplay()
   setZoom(false)
   setPresenting(false)
@@ -489,12 +508,10 @@ export function setupWrapped(requestWrapped){
     })
   }
   $('#wrappedHeadline')?.addEventListener('input',()=>rebuildSlides('open'))
-  $('#wrappedSlideSVG').onclick=()=>{
-    if(!slides[currentIdx]) return
+  exportWhenReady($('#wrappedSlideSVG'),()=>{
     download(new Blob([slides[currentIdx].svg],{type:'image/svg+xml'}),'LovePaper-故事页-'+String(currentIdx+1).padStart(2,'0')+'.svg')
-  }
-  $('#wrappedSlidePNG').onclick=async()=>{
-    if(!slides[currentIdx]) return
+  })
+  exportWhenReady($('#wrappedSlidePNG'),async()=>{
     stopAutoplay()
     $('#wrappedStatus').textContent='正在渲染 1080×1920 高清图…'
     try{
@@ -506,9 +523,8 @@ export function setupWrapped(requestWrapped){
       if(blob) download(blob,'LovePaper-故事页-'+String(currentIdx+1).padStart(2,'0')+'.png')
       $('#wrappedStatus').textContent=''
     }catch{$('#wrappedStatus').textContent='导出 PNG 失败，请尝试 SVG'}
-  }
-  $('#wrappedLongPNG').onclick=async()=>{
-    if(!slides.length) return
+  })
+  exportWhenReady($('#wrappedLongPNG'),async()=>{
     stopAutoplay()
     const btn=$('#wrappedLongPNG')
     btn.disabled=true
@@ -548,8 +564,8 @@ export function setupWrapped(requestWrapped){
     }finally{
       btn.disabled=false
     }
-  }
-  $('#wrappedDualShare')?.addEventListener('click',async()=>{
+  })
+  exportWhenReady($('#wrappedDualShare'),async()=>{
     const snap=getVisualSnapshot()
     if(!snap.overview?.total) return
     stopAutoplay()
@@ -667,11 +683,38 @@ export function openWrapped(){
   window.scrollTo(0,0)
   $('#wrappedStatus').textContent='正在汇总选区故事卡片…'
   getZoomLayer()?.replaceChildren()
-  requestFn?.(wrappedData=>{
-    cachedWrappedData=wrappedData
-    currentIdx=0
-    $('#wrappedTabs')?.replaceChildren()
-    rebuildSlides('open')
-    $('#wrappedStatus').textContent='共 8 张 9:16 竖屏故事卡，支持主题切换、自定义封面标题、左右键 / 滑动翻页、缩放与全屏演示。'
-  })
+  const session=++storySession
+  preparing=true
+  pendingExport=null
+  slides=[]
+  cachedWrappedData=null
+  $('#wrappedTabs').replaceChildren()
+  $('#wrappedCounter').textContent=''
+  const fail=()=>{
+    if(session!==storySession) return
+    preparing=false
+    pendingExport=null
+    $('#wrappedStatus').textContent='故事卡生成失败，请返回分析后重新打开。'
+  }
+  try{
+    requestFn(wrappedData=>{
+      if(session!==storySession) return
+      try{
+        cachedWrappedData=wrappedData
+        currentIdx=0
+        rebuildSlides('open')
+        if(!slides.length) return fail()
+      }catch{
+        fail()
+        return
+      }
+      preparing=false
+      $('#wrappedStatus').textContent='共 '+slides.length+' 张故事卡，可切换主题、修改标题或导出。'
+      const run=pendingExport
+      pendingExport=null
+      run?.()
+    },fail)
+  }catch{
+    fail()
+  }
 }

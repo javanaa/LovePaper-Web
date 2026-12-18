@@ -33,15 +33,19 @@ export function hide(preserve=false) {
   term=''
   total=0
 }
-function request(mode,show,index,options,fromAt,untilAt) {
-  if(!source) return
+function request(mode,show,index,options,fromAt,untilAt,onFailure) {
+  if(!source) return onFailure?.()
   const from=fromAt??Date.parse($('#from').value+'T00:00:00+08:00')
   const until=untilAt??(Date.parse($('#until').value+'T00:00:00+08:00')+86400000)
   const query={mode,options,term,page,index,from,until}
   const id=++serial
   const file=worker?undefined:source
   worker??=new Worker(new URL('./lookup.js',import.meta.url),{type:'module'})
-  const fail=()=>{if(id===serial) $(mode==='trend'?'#trackStatus':mode==='stories'?'#storyStatus':mode==='discover'?'#insightStatus':'#matches').textContent='本地检索失败，请重新导入文件'}
+  const fail=()=>{
+    if(id!==serial) return
+    if(onFailure) return onFailure()
+    $(mode==='trend'?'#trackStatus':mode==='stories'?'#storyStatus':mode==='discover'?'#insightStatus':'#matches').textContent='本地检索失败，请重新导入文件'
+  }
   worker.onerror=fail
   worker.onmessage=({data})=>{
     if(data.id!==serial) return
@@ -164,9 +168,9 @@ $('#popular').onclick=()=>{
   })
 }
 for(const b of document.querySelectorAll('[data-term]')) b.onclick=()=>search(b.dataset.term)
-export function requestWrapped(done){
+export function requestWrapped(done,onFailure){
   const options={keep:$('#keep')?.value||'',omit:$('#omit')?.value||'',filter:$('#filter')?.checked??true}
-  request('wrapped',done,undefined,options)
+  request('wrapped',done,undefined,options,undefined,undefined,onFailure)
 }
 export function requestAnnual(year,done){
   const options={keep:$('#keep')?.value||'',omit:$('#omit')?.value||'',filter:$('#filter')?.checked??true}
