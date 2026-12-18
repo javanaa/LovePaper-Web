@@ -1,0 +1,122 @@
+/* LovePaper · 微信导出接入页（独立样式，不依赖主站 style.css） */
+:root{
+  --ink:#233c38;--ink-soft:#405651;--muted:#5b6b66;--paper:#faf8f2;--card:#fffdf9;
+  --line:rgba(35,60,56,.12);--accent:#964d42;--accent-strong:#b0563f;--teal:#24483f;
+  --blue:#356a90;--blue-bg:#eef5fa;--good:#265f52;--good-bg:#edf6f1;--warn:#8a5a1f;--warn-bg:#fbf3e4;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:radial-gradient(circle at 100% 0%,rgba(236,198,208,.30) 0%,rgba(236,198,208,0) 32%),var(--paper);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;line-height:1.65;-webkit-font-smoothing:antialiased}
+a{color:var(--blue);text-underline-offset:2px}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;font-size:.9em;background:rgba(35,60,56,.07);padding:1px 5px;border-radius:5px}
+.wgPage{max-width:1040px;margin:0 auto;padding:22px 22px 46px}
+.wgHeader{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:6px 2px 18px}
+.wgBrand{display:inline-flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink)}
+.wgBrand b{font-family:Georgia,"Songti SC",SimSun,serif;font-size:22px;letter-spacing:.01em}
+.wgBrand b i{font-style:italic;color:var(--accent)}
+.wgBrandTag{font-size:12.5px;letter-spacing:.12em;color:var(--accent);border:1px solid rgba(150,77,66,.35);border-radius:999px;padding:2px 10px;white-space:nowrap}
+.wgNav{display:flex;align-items:center;gap:16px;flex-wrap:wrap;font-size:14px}
+.wgNav a{color:var(--ink-soft);text-decoration:none}
+.wgNav a:hover{color:var(--accent)}
+.wgNavBtn{display:inline-block;padding:6px 12px;border-radius:999px;border:1px solid rgba(35,60,56,.18);background:#fffdf9}
+.wgNavBtn:hover{border-color:rgba(150,77,66,.45);color:var(--accent)!important}
+
+.wgHero{padding:36px 4px 12px}
+.wgEyebrow{margin:0 0 8px;font-size:12px;letter-spacing:.18em;color:var(--accent);font-weight:700}
+.wgHero h1{margin:0;font-family:Georgia,"Songti SC",SimSun,serif;font-size:clamp(30px,5.2vw,46px);line-height:1.25;color:var(--ink);letter-spacing:.01em}
+.wgLead{max-width:680px;margin:16px 0 0;font-size:16px;color:var(--ink-soft)}
+.wgDetect{display:flex;gap:14px;align-items:flex-start;margin:22px 0 0;padding:16px 18px;border:1px solid rgba(150,77,66,.22);border-radius:14px;background:linear-gradient(135deg,#fffdf9,#fbf2ee)}
+.wgDetect.is-warn{border-color:rgba(138,90,31,.32);background:var(--warn-bg)}
+.wgDetect.is-ok{border-color:rgba(38,95,82,.26);background:var(--good-bg)}
+.wgDetectIcon{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:#fff;border:1px solid rgba(150,77,66,.28);color:var(--accent);font-size:18px;line-height:1}
+.wgDetect strong{display:block;font-size:15.5px}
+.wgDetect p{margin:3px 0 0;font-size:13.5px;color:var(--muted)}
+.wgHeroActions{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0 0}
+.wgBtn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:10px 18px;border-radius:10px;border:1px solid rgba(35,60,56,.20);background:#fffdf9;color:var(--ink);text-decoration:none;font:inherit;font-size:14.5px;font-weight:600;cursor:pointer;transition:transform .12s ease,border-color .15s ease,background .15s ease,box-shadow .15s ease}
+.wgBtn:hover{border-color:rgba(150,77,66,.45);background:#fff;box-shadow:0 5px 14px rgba(35,60,56,.07);transform:translateY(-1px)}
+.wgBtnPrimary{background:var(--accent);border-color:var(--accent);color:#fff;box-shadow:0 6px 16px rgba(150,77,66,.18)}
+.wgBtnPrimary:hover{background:var(--accent-strong);border-color:var(--accent-strong);color:#fff;box-shadow:0 8px 18px rgba(150,77,66,.24)}
+.wgPrivacy{margin:12px 0 0;font-size:12.5px;color:var(--muted)}
+
+.wgSection{margin:34px 0 0;padding:26px 26px 24px;background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:0 10px 26px rgba(35,60,56,.045);scroll-margin-top:16px}
+.wgSectionHead{margin-bottom:18px}
+.wgSectionHead h2{margin:0;font-family:Georgia,"Songti SC",SimSun,serif;font-size:clamp(22px,3.4vw,28px);line-height:1.3}
+.wgSectionHead>p:last-child{margin:8px 0 0;color:var(--muted);font-size:14px}
+.wgVersion{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.55em;font-weight:600;color:var(--accent);background:rgba(150,77,66,.09);padding:3px 9px;border-radius:999px;vertical-align:middle}
+
+.wgSteps{list-style:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:0;padding:0}
+.wgStep{position:relative;padding:18px 18px 15px;border:1px solid var(--line);border-radius:14px;background:#fffefb}
+.wgStepNo{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--ink);color:#fffdf9;font-size:13.5px;font-weight:700;font-family:Georgia,serif;margin-bottom:8px}
+.wgStep h3{margin:0 0 6px;font-size:16.5px}
+.wgStep p{margin:0 0 6px;font-size:14px;color:var(--ink-soft)}
+.wgStep p:last-child{margin-bottom:0}
+.wgSmall{margin:8px 0 0;font-size:12.8px!important;color:var(--muted)!important;line-height:1.65}
+
+.wgPick{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:16px}
+.wgPickCol{padding:16px 18px;border-radius:14px;border:1px solid rgba(38,95,82,.22);background:var(--good-bg)}
+.wgPickBad{border-color:rgba(150,77,66,.24);background:#fbf0ec}
+.wgPickCol h3{margin:0 0 8px;font-size:14.5px;color:var(--good)}
+.wgPickBad h3{color:var(--accent)}
+.wgPickCol pre{margin:0;padding:11px 12px;background:#fffdf9;border:1px solid rgba(35,60,56,.10);border-radius:9px;font-size:12px;line-height:1.65;overflow-x:auto;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre}
+.wgPickCol ul{margin:0;padding-left:18px;font-size:13.5px;color:var(--ink-soft)}
+.wgPickCol li{margin:4px 0}
+
+.wgDownloads{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.wgCard{min-width:0;padding:18px 20px 16px;border:1px solid var(--line);border-radius:15px;background:#fffefb}
+.wgCard p,.wgCard pre,.wgHashRow,.wgHashRow code{min-width:0;max-width:100%}
+.wgCardPrimary{border-color:rgba(150,77,66,.32);background:linear-gradient(135deg,#fffdf9,#fcf1ec);box-shadow:0 8px 22px rgba(150,77,66,.08)}
+.wgCard.is-recommended{outline:2px solid rgba(150,77,66,.22);outline-offset:2px}
+.wgCardTop{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.wgCard h3{margin:0;font-size:18px}
+.wgTag{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;background:var(--accent);color:#fff;font-size:11.5px;font-weight:600;vertical-align:2px;letter-spacing:.04em}
+.wgMeta{font-size:12.5px;color:var(--muted)}
+.wgCard p{margin:8px 0 0;font-size:14px;color:var(--ink-soft)}
+.wgCardActions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.wgHash{margin-top:14px;padding-top:12px;border-top:1px dashed rgba(35,60,56,.16)}
+.wgHashLabel{display:block;font-size:12.5px;color:var(--muted);margin-bottom:5px}
+.wgHashRow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.wgHashRow code{font-size:12px;word-break:break-all;overflow-wrap:anywhere;background:#fff;border:1px solid rgba(35,60,56,.12);padding:7px 9px;flex:1 1 180px}
+.wgCopy{margin-left:auto;padding:6px 12px;border-radius:8px;border:1px solid rgba(35,60,56,.18);background:#fff;color:var(--ink);font:inherit;font-size:12.5px;cursor:pointer;white-space:nowrap}
+.wgCopy:hover{border-color:rgba(150,77,66,.45);color:var(--accent)}
+.wgCmd{margin:8px 0 0;padding:10px 12px;background:#233c38;color:#f4efe6;border-radius:9px;font-size:12px;overflow-x:auto;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+
+.wgNotice{margin-top:14px;padding:14px 17px;border-radius:13px;border:1px solid rgba(35,60,56,.12);background:#f8f4ea}
+.wgNotice strong{display:block;font-size:14px;margin-bottom:3px}
+.wgNotice p{margin:0;font-size:13px;color:var(--ink-soft)}
+.wgNoticeBlue{background:var(--blue-bg);border-color:rgba(53,106,144,.20)}
+.wgNoticeBlue strong{color:#254f6f}
+
+.wgFaq{display:flex;flex-direction:column;gap:9px}
+.wgFaq details{border:1px solid var(--line);border-radius:12px;background:#fffefb;overflow:hidden}
+.wgFaq summary{cursor:pointer;padding:13px 16px;font-size:14.5px;font-weight:600;color:var(--ink);list-style:none;display:flex;align-items:center;gap:8px}
+.wgFaq summary::-webkit-details-marker{display:none}
+.wgFaq summary::before{content:"+";display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:#f3ece0;color:var(--accent);font-size:14px;line-height:1;flex:none}
+.wgFaq details[open] summary::before{content:"−";background:var(--accent);color:#fff}
+.wgFaq details[open] summary{border-bottom:1px solid var(--line)}
+.wgFaq details p,.wgFaq details ul{margin:0;padding:12px 16px 14px;font-size:13.5px;color:var(--ink-soft)}
+.wgFaq details ul{padding-left:32px}
+.wgFaq details li{margin:4px 0}
+
+.wgFooter{margin:30px 4px 0;padding-top:18px;border-top:1px solid rgba(35,60,56,.12);font-size:12.5px;color:var(--muted)}
+.wgFooter p{margin:5px 0}
+.wgFooterLinks{display:flex;gap:14px;flex-wrap:wrap}
+.wgFooterLinks a{color:var(--ink-soft)}
+.wgFooterFine{font-size:11.5px;color:#7d857f}
+
+@media (max-width:720px){
+  .wgPage{padding:16px 14px 38px}
+  .wgNav{gap:10px;font-size:13px}
+  .wgHero{padding:22px 2px 6px}
+  .wgSection{padding:20px 16px 18px;border-radius:15px;margin-top:26px}
+  .wgSteps,.wgPick{grid-template-columns:1fr}
+  .wgCard{padding:16px 15px 14px}
+  .wgBtn{width:100%}
+  .wgCardActions .wgBtn{width:auto;flex:1 1 200px}
+  .wgHeroActions .wgBtn{flex:1 1 180px}
+  .wgNavBtn{padding:5px 10px}
+}
+@media print{
+  body{background:#fff}
+  .wgHeader,.wgHeroActions,.wgCardActions,.wgCopy{display:none}
+  .wgSection{box-shadow:none;break-inside:avoid}
+}

@@ -15,12 +15,26 @@ export function buildStatic({rootDir=DEFAULT_ROOT,outDir=join(rootDir,'dist')}={
   html=html
     .replace(/<link rel="stylesheet" href="\.?\/style\.css">/,'<meta name="lovepaper-mode" content="static"><link rel="stylesheet" href="./style.css?v=creator-logo-size-1">')
     .replace('src="/src/page.js"','src="./src/page.js"')
-  // Tree-hole entry in the header navigation (injected at build so both repos stay in sync).
+  // Navigation entries injected at build so both repos stay in sync.
   const treeholeEntry='<a class="headerLink" href="./treehole.html" style="text-decoration:none">树洞</a>'
+  const wechatGuideUrl='https://wyfnew1-d4gbbnjm857cdc658-1380331906.tcloudbaseapp.com/wechat-guide/'
+  const wechatGuideEntry=`<a class="headerLink" href="${wechatGuideUrl}" target="_blank" rel="noopener noreferrer" style="text-decoration:none">微信导出</a>`
   const aboutAnchor='<div class="headerMeta"><button type="button" id="aboutOpenBtn" class="headerLink">关于项目</button>'
-  if(!html.includes('href="./treehole.html"')&&html.includes(aboutAnchor)){
-    html=html.replace(aboutAnchor,`<div class="headerMeta">${treeholeEntry}<button type="button" id="aboutOpenBtn" class="headerLink">关于项目</button>`)
+  if(html.includes(aboutAnchor)){
+    let extra=''
+    if(!html.includes('href="./treehole.html"')) extra+=treeholeEntry
+    if(!html.includes('wechat-guide/')) extra+=wechatGuideEntry
+    if(extra) html=html.replace(aboutAnchor,`<div class="headerMeta">${extra}<button type="button" id="aboutOpenBtn" class="headerLink">关于项目</button>`)
   }
+  // Point the WeChat export guide buttons to the domestic CloudBase guide page.
+  html=html.replace(
+    '<a class="guideBtn" href="https://github.com/mofan6/Moect/releases" target="_blank" rel="noopener noreferrer">前往 Moect Releases 下载页 ↗</a>',
+    `<a class="guideBtn" href="${wechatGuideUrl}" target="_blank" rel="noopener noreferrer">微信导出指南：国内下载与安装排障 ↗</a>`
+  )
+  html=html.replace(
+    '<a class="guideLink" href="https://github.com/mofan6/Moect/releases" target="_blank" rel="noopener noreferrer">Moect ↗</a>',
+    `<a class="guideLink" href="${wechatGuideUrl}" target="_blank" rel="noopener noreferrer">Moect 国内下载与指南 ↗</a>`
+  )
   writeFileSync(join(target,'index.html'),html,'utf8')
   copyFileSync(join(rootDir,'style.css'),join(target,'style.css'))
   copyFileSync(join(rootDir,'treehole.html'),join(target,'treehole.html'))
