@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>微信聊天导出接入 · LovePaper</title>
+<meta name="description" content="把微信聊天记录导出成 LovePaper 可读的 JSON：国内可访问的下载入口、安装排障与四步导出指南。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23233c38'/%3E%3Ctext x='32' y='43' text-anchor='middle' font-size='32' fill='%23fffdf9' font-family='Georgia'%3EL%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="./wechat-guide.css">
+</head>
+<body>
+<div class="wgPage">
+  <header class="wgHeader">
+    <a class="wgBrand" href="https://javanaa.github.io/LovePaper-Web/" aria-label="返回 LovePaper 首页">
+      <b>Love<i>Paper</i></b><span class="wgBrandTag">微信导出接入</span>
+    </a>
+    <nav class="wgNav" aria-label="页面导航">
+      <a href="#download">下载</a>
+      <a href="#steps">导出步骤</a>
+      <a href="#help">打不开？</a>
+      <a class="wgNavBtn" href="https://javanaa.github.io/LovePaper-Web/">打开 LovePaper →</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="wgHero" aria-labelledby="wgTitle">
+      <p class="wgEyebrow">WECHAT → MOECT → LOVEPAPER</p>
+      <h1 id="wgTitle">把微信聊天记录，<br>顺利带进 LovePaper</h1>
+      <p class="wgLead">很多朋友卡在“下不动 Moect”或“装完打不开”。这一页把下载、安装排查和导出步骤放在一起，照着做就行。</p>
+      <div id="detectBox" class="wgDetect" aria-live="polite">
+        <span class="wgDetectIcon" aria-hidden="true">◎</span>
+        <div>
+          <strong id="detectTitle">正在识别你的设备…</strong>
+          <p id="detectText">将根据系统给出对应的下载建议。</p>
+        </div>
+      </div>
+      <div class="wgHeroActions">
+        <a class="wgBtn wgBtnPrimary" href="#download">去下载 Moect</a>
+        <a class="wgBtn" href="#steps">先看怎么导出</a>
+      </div>
+      <p class="wgPrivacy">LovePaper 只在你自己的浏览器里读取导出的文件，不上传聊天内容；也不会读取你的微信数据库。</p>
+    </section>
+
+    <section class="wgSection" id="steps" aria-labelledby="stepsTitle">
+      <div class="wgSectionHead">
+        <p class="wgEyebrow">4 STEPS</p>
+        <h2 id="stepsTitle">从微信到 LovePaper，四步走</h2>
+        <p>只有 <b>Windows 电脑微信 4.x</b> 可以直接连接导出；手机里的聊天记录先迁到电脑。</p>
+      </div>
+      <ol class="wgSteps">
+        <li class="wgStep">
+          <span class="wgStepNo">1</span>
+          <h3>准备微信</h3>
+          <p>在 Windows 电脑登录<b>微信 4.x</b>，确认要导出的那个聊天在电脑上能看到。</p>
+          <p class="wgSmall">如果手机里记录更全：手机微信 →「我 → 设置 → 通用 → 聊天记录迁移与备份」→ 迁移到电脑。微信官方的「备份到电脑」不是可读文件，不能直接导入 LovePaper。</p>
+        </li>
+        <li class="wgStep">
+          <span class="wgStepNo">2</span>
+          <h3>下载并打开 Moect</h3>
+          <p>下载本页的 Windows 安装版；双击安装后打开，点<b>「连接微信」</b>，选择账号。</p>
+          <p class="wgSmall">提示权限不足时：先退出 Moect，右键“以管理员身份运行”再试。</p>
+        </li>
+        <li class="wgStep">
+          <span class="wgStepNo">3</span>
+          <h3>导出单个会话 JSON</h3>
+          <p>点开<b>一个</b>好友或群聊 → 点「导出」→ 格式选 <code>JSON</code>（保留收发方向，统计最准）。</p>
+          <p class="wgSmall">不要多选会话，也不要选合并转发子目录里的 JSON。JSONL / CSV 也能导入。</p>
+        </li>
+        <li class="wgStep">
+          <span class="wgStepNo">4</span>
+          <h3>拖进 LovePaper</h3>
+          <p>回到 LovePaper 首页，把导出目录<b>最外层的主 <code>.json</code></b> 拖进导入区。</p>
+          <p class="wgSmall">要统计语音秒数，可保留同次导出目录里的 <code>resources/audio</code> 文件夹，导入后在页面底部选择它。</p>
+        </li>
+      </ol>
+
+      <div class="wgPick">
+        <div class="wgPickCol">
+          <h3>✓ 正确选这个文件</h3>
+          <pre>对话名_UID_日期时间/
+├── 对话名.json        ← 选最外层主 JSON
+├── attachments/      ← 不要选里面的
+├── resources/
+│   └── audio/        ← 可选：统计语音时长
+└── ...</pre>
+        </div>
+        <div class="wgPickCol wgPickBad">
+          <h3>✕ 这些别拖进去</h3>
+          <ul>
+            <li><code>attachments/</code> 或合并转发子目录里的 JSON</li>
+            <li>包含几十个聊天的批量导出整包（单会话 ZIP 可以）</li>
+            <li>XLSX、HTML 文件（目前不直接导入）</li>
+            <li>微信官方“备份与恢复”生成的加密备份</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="wgSection" id="download" aria-labelledby="downloadTitle">
+      <div class="wgSectionHead">
+        <p class="wgEyebrow">DOWNLOAD</p>
+        <h2 id="downloadTitle">下载 Moect <span class="wgVersion">v2.0.0</span></h2>
+        <p>Moect 是独立的开源桌面工具（GPL-3.0）。本页提供官方链接，并额外托管一份校验一致的 Windows 安装版国内镜像。</p>
+      </div>
+
+      <div class="wgDownloads">
+        <article class="wgCard wgCardPrimary" id="cardWindows">
+          <div class="wgCardTop">
+            <h3>Windows 安装版 <span class="wgTag">推荐</span></h3>
+            <span class="wgMeta">Windows 10 1809+ / 11 · x64 · 73.1 MB</span>
+          </div>
+          <p>双击安装，自动创建开始菜单快捷方式；缺少 WebView2 时会按需准备（需联网）。新手优先选这个。</p>
+          <div class="wgCardActions">
+            <a class="wgBtn wgBtnPrimary" id="mirrorBtn" href="./mirror/Moect-2.0.0-Setup-x64.exe" download="Moect-2.0.0-Setup-x64.exe">国内镜像下载 ↓</a>
+            <a class="wgBtn" href="https://github.com/mofan6/Moect/releases/download/v2.0.0/Moect-2.0.0-Setup-x64.exe" target="_blank" rel="noopener noreferrer">GitHub 官方下载 ↗</a>
+          </div>
+          <div class="wgHash">
+            <span class="wgHashLabel">SHA-256（与官方发布一致）</span>
+            <div class="wgHashRow">
+              <code id="shaValue">499cab9968a3ab72c12c9f226e8f976b65ab991c81414dd0d561076eb3ab6d0e</code>
+              <button type="button" class="wgCopy" id="copySha">复制</button>
+            </div>
+            <p class="wgSmall">下载后建议核对：在文件所在文件夹打开 PowerShell，运行下面命令，结果应与上面一致（大小写不敏感）：</p>
+            <pre class="wgCmd">Get-FileHash .\Moect-2.0.0-Setup-x64.exe -Algorithm SHA256</pre>
+          </div>
+        </article>
+
+        <article class="wgCard">
+          <div class="wgCardTop">
+            <h3>Windows 便携版</h3>
+            <span class="wgMeta">完整解压即用 · 90.1 MB</span>
+          </div>
+          <p>解压后运行 <code>Moect.exe</code>，必须保留同级 <code>_internal</code> 文件夹；便携版不会自动安装 WebView2，系统里需已有 WebView2。安装版打不开时可作备选。</p>
+          <div class="wgCardActions">
+            <a class="wgBtn" href="https://github.com/mofan6/Moect/releases/download/v2.0.0/Moect-2.0.0-Windows-x64.zip" target="_blank" rel="noopener noreferrer">GitHub 官方下载 ↗</a>
+          </div>
+        </article>
+
+        <article class="wgCard">
+          <div class="wgCardTop">
+            <h3>macOS 预览版</h3>
+            <span class="wgMeta">macOS 14+ · M 系列 · 62.4 MB</span>
+          </div>
+          <p>仅支持 <b>Apple Silicon（M 系列）</b>和 macOS 14 及以上。当前为预览版，只能打开未加密的 iPhone 访达备份或已解密的电脑微信 4.x 备份，<b>暂不支持直接连接微信</b>，且应用尚未经过 Apple 公证。</p>
+          <div class="wgCardActions">
+            <a class="wgBtn" href="https://github.com/mofan6/Moect/releases/download/v2.0.0/Moect-2.0.0-macOS-arm64.zip" target="_blank" rel="noopener noreferrer">GitHub 官方下载 ↗</a>
+          </div>
+        </article>
+      </div>
+
+      <div class="wgNotice wgNoticeBlue">
+        <strong>Windows 10 提示缺少 WebView2？</strong>
+        <p>Windows 11 通常自带 WebView2；Windows 10 或精简系统可能没有。可以到微软官方页面下载安装 <a href="https://developer.microsoft.com/microsoft-edge/webview2/" target="_blank" rel="noopener noreferrer">Microsoft Edge WebView2 Runtime ↗</a>，装好后重启 Moect。便携版用户必须手动确认已安装。</p>
+      </div>
+
+      <div class="wgNotice">
+        <strong>镜像说明</strong>
+        <p>国内镜像文件 <code>Moect-2.0.0-Setup-x64.exe</code> 来自 Moect 官方 GitHub Release v2.0.0，未做任何修改，仅用于改善国内下载。Moect 采用 <a href="https://github.com/mofan6/Moect/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">GPL-3.0 协议</a>，源码见 <a href="https://github.com/mofan6/Moect" target="_blank" rel="noopener noreferrer">mofan6/Moect ↗</a>；本页镜像目录同时附有协议全文 <a href="./mirror/LICENSE" target="_blank" rel="noopener noreferrer">LICENSE</a>。如官方发布新版本，请优先使用官方 Releases；如权利方要求，可随时移除镜像。</p>
+      </div>
+    </section>
+
+    <section class="wgSection" id="help" aria-labelledby="helpTitle">
+      <div class="wgSectionHead">
+        <p class="wgEyebrow">TROUBLESHOOTING</p>
+        <h2 id="helpTitle">打不开、闪退或装不上？按顺序排查</h2>
+      </div>
+
+      <div class="wgFaq">
+        <details open>
+          <summary>1. GitHub 打不开、下载很慢或中断</summary>
+          <p>直接用本页的 <a href="./mirror/Moect-2.0.0-Setup-x64.exe" download>Windows 安装版国内镜像</a>（v2.0.0，73.1 MB）。不要从来路不明的网盘、网盘群或第三方“加速站”下载安装包；如果从别处拿到文件，请按上面的 SHA-256 核对，不一致就删除。</p>
+        </details>
+        <details>
+          <summary>2. 双击没反应，或提示缺少 WebView2 / 无法启动</summary>
+          <ul>
+            <li>先装 <a href="https://developer.microsoft.com/microsoft-edge/webview2/" target="_blank" rel="noopener noreferrer">Microsoft Edge WebView2 Runtime</a>（微软官方），然后重启电脑或重新打开 Moect。</li>
+            <li>Windows 11 一般已自带 WebView2；精简版或旧版 Windows 10 可能需要手动装。</li>
+            <li>右键安装包 →「属性」→ 勾选「解除锁定」→ 确定，再双击安装。</li>
+            <li>还不行就换便携版：完整解压 ZIP，保留 <code>_internal</code> 文件夹，右键 <code>Moect.exe</code> 以管理员身份运行。</li>
+          </ul>
+        </details>
+        <details>
+          <summary>3. 提示 Windows 版本不支持</summary>
+          <p>Moect Windows 版要求 <b>Windows 10 1809 及以上或 Windows 11，64 位（x64）</b>。Windows 7 / 8、32 位系统、Windows on ARM 设备不受支持。按 <code>Win + R</code> 输入 <code>winver</code> 可以查看版本；低于 1809 请换一台符合条件的电脑。</p>
+        </details>
+        <details>
+          <summary>4. 杀毒软件报警、SmartScreen 提示“已保护你的电脑”</summary>
+          <p>Moect 是个人开源工具，安装包没有商业代码签名，容易被 SmartScreen 或杀毒软件误报。先核对 SHA-256 与上文一致；确认一致后，在 SmartScreen 点「更多信息 → 仍要运行」。如果杀毒软件隔离了文件，把安装包加入信任后重新安装。哈希不一致的文件不要运行。</p>
+        </details>
+        <details>
+          <summary>5. 安装后闪退、找不到微信或连接失败</summary>
+          <ul>
+            <li>确认电脑微信是 <b>4.x</b> 且已登录（不是手机微信，也不是旧版 3.x）。</li>
+            <li>关闭 Moect，右键「以管理员身份运行」后重试「连接微信」。</li>
+            <li>装到不含特殊字符、层级较浅的路径，例如 <code>D:\Moect</code>；便携版要放在已完整解压的文件夹里运行。</li>
+            <li>先退出再重新登录电脑微信，确认聊天列表能正常加载后，再打开 Moect 连接。</li>
+          </ul>
+        </details>
+        <details>
+          <summary>6. Mac 能用吗？</summary>
+          <p>只有 <b>M 系列芯片 + macOS 14 及以上</b>可以用当前预览版，而且只能打开未加密的 iPhone 访达备份或已解密的电脑微信 4.x 备份，暂不支持直接连接微信，应用也尚未经过 Apple 公证。Intel Mac 不支持。最省事的路径仍是找一台 Windows 电脑导出。</p>
+        </details>
+        <details>
+          <summary>7. 手机能直接导出吗？</summary>
+          <p>不能。Moect 面向电脑微信导出；手机聊天记录请先用微信官方「聊天记录迁移与备份」迁到电脑（同一 Wi-Fi），再在电脑上用 Moect 导出。官方“备份到电脑”只用于恢复到手机，不是可读的导出文件。</p>
+        </details>
+        <details>
+          <summary>8. 导出成功，但 LovePaper 提示格式不支持或读不出来</summary>
+          <ul>
+            <li>确认拖进去的是导出目录最外层的<b>主 JSON</b>，不是 <code>attachments</code> 或合并转发子目录里的 JSON。</li>
+            <li>只选<b>一个</b>好友或群聊导出；批量导出的大压缩包请先在本地解压，选其中的单会话文件；单会话 ZIP 可以直接导入。</li>
+            <li>XLSX 和 HTML 当前不直接导入，请重新导出为 JSON。</li>
+            <li>文件很大时（单会话超过约 64 MiB）可以按时间范围分两段导出。</li>
+          </ul>
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <footer class="wgFooter">
+    <p><b>LovePaper</b> · 本地优先的聊天记录分析与纪念刊工具。聊天文件只在你的浏览器里处理，不会上传到任何服务器。</p>
+    <p class="wgFooterLinks">
+      <a href="https://javanaa.github.io/LovePaper-Web/">返回 LovePaper</a>
+      <a href="https://github.com/mofan6/Moect" target="_blank" rel="noopener noreferrer">Moect 开源仓库</a>
+      <a href="https://github.com/mofan6/Moect/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">GPL-3.0 协议</a>
+      <a href="./mirror/LICENSE" target="_blank" rel="noopener noreferrer">镜像协议全文</a>
+    </p>
+    <p class="wgFooterFine">LovePaper 不含任何客户端读取或解密代码；Moect 为独立第三方开源项目，请仅在个人合法备份、遵守软件协议与隐私规范的前提下使用。</p>
+  </footer>
+</div>
+<script src="./wechat-guide.js"></script>
+</body>
+</html>
