@@ -18,7 +18,7 @@
 
   function quickDetect() {
     var ua = navigator.userAgent || '';
-    var mobile = /Android|iPhone|iPad|iPod|Mobile|HarmonyOS/i.test(ua);
+    var mobile = /Android|iPhone|iPad|iPod|Mobile|HarmonyOS/i.test(ua) || (navigator.userAgentData && navigator.userAgentData.mobile === true) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1);
     var isMac = /Macintosh|Mac OS X/i.test(ua) && !mobile;
     var isWindows = /Windows NT/i.test(ua);
     var isLinux = /Linux/i.test(ua) && !mobile && !/Android/i.test(ua);
@@ -28,6 +28,20 @@
       return;
     }
     if (isWindows) {
+      function windowsCompatibility(winName, hints) {
+        var architecture = String(hints.architecture || '').toLowerCase();
+        var bits = String(hints.bitness || '');
+        var x64UA = /(?:Win64\s*;\s*x64|WOW64|amd64)/i.test(ua);
+        if (architecture === 'arm' || architecture === 'arm64' || /Windows NT[^)]*ARM64/i.test(ua)) {
+          setDetect('检测到 ' + winName + '（ARM）', '官方要求 x64 版 Windows；ARM 设备可能无法正常运行，请核对官方支持情况。', 'warn');
+        } else if ((architecture === 'x86' && bits === '64') || hints.wow64 === true || x64UA) {
+          setDetect('检测到 ' + winName + ' · x64', '推荐下载下方 Windows 安装版（v2.0.0，73.1 MiB）。如果双击打不开，先看第 2 条排障。', 'ok');
+        } else if (architecture === 'x86' && bits === '32' && hints.wow64 === false) {
+          setDetect('浏览器报告 32 位信息', '浏览器位数有时与系统不同。请在 Windows 设置 → 系统 → 系统信息，查看是否为 64 位、基于 x64 的处理器。Moect 需要 x64 Windows。', 'warn');
+        } else {
+          setDetect('检测到 ' + winName, '浏览器未提供足够的系统位数信息。请在 Windows 设置 → 系统 → 系统信息中确认 x64，再下载 Windows 安装版。', '');
+        }
+      }
       var nt = (ua.match(/Windows NT ([0-9.]+)/) || [])[1] || '';
       var unsupportedWin = nt && nt !== '10.0';
       if (unsupportedWin) {
@@ -36,23 +50,15 @@
       }
       if (cardWindows) cardWindows.classList.add('is-recommended');
       if (navigator.userAgentData && navigator.userAgentData.getHighEntropyValues) {
-        navigator.userAgentData.getHighEntropyValues(['platformVersion', 'architecture', 'bitness']).then(function (h) {
+        navigator.userAgentData.getHighEntropyValues(['platformVersion', 'architecture', 'bitness', 'wow64']).then(function (h) {
           var pv = parseFloat(h.platformVersion || '0');
           var winName = pv >= 13 ? 'Windows 11' : 'Windows 10 / 11';
-          if (h.architecture === 'x86') {
-            setDetect('检测到 ' + winName + '（32 位）', 'Moect Windows 版只提供 64 位（x64），32 位系统无法运行，请换一台 x64 电脑。', 'warn');
-            return;
-          }
-          if (h.architecture === 'arm') {
-            setDetect('检测到 ' + winName + '（ARM）', '官方要求 x64 版 Windows；ARM 设备可能无法正常运行，建议换一台 x64 电脑。', 'warn');
-            return;
-          }
-          setDetect('检测到 ' + winName + ' · x64', '推荐下载下方的 Windows 安装版（v2.0.0，73.1 MB）。如果双击打不开，先看第 2 条排障。', 'ok');
+          windowsCompatibility(winName, h);
         }).catch(function () {
-          setDetect('检测到 Windows', '推荐下载下方的 Windows 安装版（v2.0.0，73.1 MB）；要求 Windows 10 1809+ / 11 x64。', 'ok');
+          windowsCompatibility('Windows', {});
         });
       } else {
-        setDetect('检测到 Windows', '推荐下载下方的 Windows 安装版（v2.0.0，73.1 MB）；要求 Windows 10 1809+ / 11 x64。', 'ok');
+        windowsCompatibility('Windows', {});
       }
       return;
     }
