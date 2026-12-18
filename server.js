@@ -5,9 +5,14 @@ import {join} from 'node:path'
 import {fileURLToPath,pathToFileURL} from 'node:url'
 import {sanitizeDecisionItems,buildDecisionRequest,parseDecisionAnswers} from './src/decisions-core.js'
 
-export const assets=new Map(['index.html','style.css','node_modules/fflate/esm/browser.js',
-  ...['page','client','worker','file','review','import','analyze','csv','archive','distribution','habits','explorer','calendar','lookup','memories','audio','media-view','overview-view','annual-poster','wrapped-core','wrapped','decisions-core','decision-view','journal','draft','word','album','rhythm','graphs','rhythm-view','insights','discover','stories','story-view','project','phrases','phrase-view','platforms','layout','charts'].map(n=>'src/'+n+'.js')
-].map(path=>['/'+path,readFileSync(new URL('./'+path,import.meta.url))]))
+export const assets=new Map([
+  ...['index.html','style.css','treehole.html','treehole.css','node_modules/fflate/esm/browser.js',
+    ...['page','client','worker','file','review','import','analyze','csv','archive','distribution','habits','explorer','calendar','lookup','memories','audio','media-view','overview-view','annual-poster','wrapped-core','wrapped','decisions-core','decision-view','journal','spring','treehole','draft','word','album','rhythm','graphs','rhythm-view','insights','discover','cloud-core','stories','story-view','project','phrases','phrase-view','platforms','layout','charts'].map(n=>'src/'+n+'.js')
+  ].map(path=>['/'+path,readFileSync(new URL('./'+path,import.meta.url))]),
+  ...(existsSync(new URL('./public/assets/aistudio/WYF_original_vector_4x_a62ea42e.png',import.meta.url))
+    ? [['/assets/aistudio/WYF_original_vector_4x_a62ea42e.png',readFileSync(new URL('./public/assets/aistudio/WYF_original_vector_4x_a62ea42e.png',import.meta.url))]]
+    : [])
+])
 
 export function parseEnvText(text){
   const out={}
@@ -184,9 +189,13 @@ if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
       res.writeHead(404).end()
       return
     }
-    res.setHeader('Content-Security-Policy',"default-src 'none'; img-src data: blob:; script-src 'self'; style-src 'self'; worker-src 'self'; connect-src 'self'; form-action 'none'")
+    const csp=path==='/treehole.html'
+      ?"default-src 'none'; img-src 'self' data: blob:; script-src 'self'; style-src 'self'; connect-src 'self' https://wyfnew1-d4gbbnjm857cdc658.api.tcloudbasegateway.com; frame-src https://wyfnew1-d4gbbnjm857cdc658-1380331906.tcloudbaseapp.com; form-action 'self'"
+      :"default-src 'none'; img-src 'self' data: blob:; script-src 'self'; style-src 'self'; worker-src 'self'; connect-src 'self'; form-action 'none'"
+    res.setHeader('Content-Security-Policy',csp)
     res.setHeader('Cache-Control','no-store')
-    res.setHeader('Content-Type',(path.endsWith('.js')?'text/javascript':path.endsWith('.css')?'text/css':'text/html')+'; charset=utf-8')
+    const mime=path.endsWith('.js')?'text/javascript; charset=utf-8':path.endsWith('.css')?'text/css; charset=utf-8':path.endsWith('.png')?'image/png':path.endsWith('.jpg')?'image/jpeg':'text/html; charset=utf-8'
+    res.setHeader('Content-Type',mime)
     res.end(req.method==='HEAD'?undefined:assets.get(path))
   })
   const allowPortFallback=(args.local||args.open)&&args.port===null&&!process.env.PORT

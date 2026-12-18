@@ -44,7 +44,7 @@ function flow(sheet,two){
   const bottom=()=>sheet.clientHeight-parseFloat(getComputedStyle(sheet).paddingBottom)-4
   function fits(){
     const node=sheet.lastElementChild
-    return node.offsetTop+node.offsetHeight<=bottom()
+    return node.offsetTop+node.offsetHeight+parseFloat(getComputedStyle(node).marginBottom)<=bottom()
   }
   const fresh=()=>{sheet=nextSheet(sheet)}
   function paragraphs(node,mode='auto'){

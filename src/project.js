@@ -51,11 +51,19 @@ export function validateProject(data,key){
   const cards=data.cards.map(c=>{
     requireValid(c&&text(c.title,c.story?50:24)&&text(c.caption,220))
     const card={title:c.title,caption:c.caption}
-    if(c.image!==undefined){
-      const im=c.image
+    const checkImgObj=im=>{
       requireValid(im&&text(im.src,16*1024*1024)&&im.src.startsWith('data:image/jpeg;base64,/9j/')&&
         [im.width,im.height].every(v=>id(v)&&v<=1800))
-      card.image={src:im.src,width:im.width,height:im.height}
+      return {src:im.src,width:im.width,height:im.height}
+    }
+    if(c.image!==undefined) card.image=checkImgObj(c.image)
+    if(c.image2!==undefined){
+      requireValid(card.image && !c.story)
+      card.image2=checkImgObj(c.image2)
+    }
+    if(c.collage!==undefined){
+      requireValid(card.image2 && ['side','stack'].includes(c.collage))
+      card.collage=c.collage
     }
     if(c.quote!==undefined){
       requireValid(!c.story&&id(c.quote)&&!seen.has(c.quote))
@@ -133,6 +141,7 @@ export async function hydrate(project,file){
       }
     }
     if(c.image) await checkImage(c.image)
+    if(c.image2) await checkImage(c.image2)
   }
   return project
 }

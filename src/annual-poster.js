@@ -3,6 +3,7 @@ import {rhythm,sum,hour} from './rhythm.js'
 import {habitDetails} from './habits.js'
 import {combine} from './distribution.js'
 import {download} from './draft.js'
+import {normalizeSideLabels,getSideLabels,EXPORT_FONT_STACKS as FONT_STACKS,buildShareCardSVG} from './wrapped-core.js'
 
 const $=s=>document.querySelector(s)
 const fmt=n=>Number(n||0).toLocaleString('en-US')
@@ -62,23 +63,6 @@ export const POSTER_PALETTES={
   twilight:{label:'暮山琥珀',colors:['#4a588a','#bf7442']}
 }
 
-const FONT_STACKS={
-  editorial:{
-    display:"Georgia,'Songti SC',SimSun,serif",
-    body:"'PingFang SC','Microsoft YaHei',system-ui,sans-serif",
-    italic:true
-  },
-  serif:{
-    display:"Georgia,'Songti SC',SimSun,serif",
-    body:"'Songti SC',SimSun,Georgia,serif",
-    italic:false
-  },
-  sans:{
-    display:"'PingFang SC','Microsoft YaHei',system-ui,sans-serif",
-    body:"'PingFang SC','Microsoft YaHei',system-ui,sans-serif",
-    italic:false
-  }
-}
 
 function textUnits(s){
   let u=0
@@ -245,6 +229,10 @@ export function buildAnnualPosterSVG(stats,opts={}){
   const signature=(opts.signature||'').trim()
   const dedication=(opts.dedication||'').trim()||'把普通的日子，认真收藏。'
   const wrapped=opts.wrapped||null
+  const labels=normalizeSideLabels(opts.labels)
+  const meOutLabel=labels.me==='我'?'我发出':labels.me
+  const meShortLabel=labels.me
+  const otherShortLabel=labels.other==='收到'?'收':labels.other
 
   const {
     year,firstDay,lastDay,total,personal,outgoing,incoming,unknown,
@@ -305,8 +293,8 @@ export function buildAnnualPosterSVG(stats,opts={}){
     if(personal && !unknown){
       const wOut=outgoing===0?0:incoming===0?624:Math.max(8,Math.min(614,Math.round(624*outgoing/personal)))
       bodySvg+=`
-<text x="48" y="${y+22}" font-size="12.5" font-weight="600" fill="${blue}">我发出 · ${esc(fmt(outgoing))} 条 (${ratioOut}%)</text>
-<text x="672" y="${y+22}" text-anchor="end" font-size="12.5" font-weight="600" fill="${rose}">收到 · ${esc(fmt(incoming))} 条 (${ratioIn}%)</text>
+<text x="48" y="${y+22}" font-size="12.5" font-weight="600" fill="${blue}">${esc(meOutLabel)} · ${esc(fmt(outgoing))} 条 (${ratioOut}%)</text>
+<text x="672" y="${y+22}" text-anchor="end" font-size="12.5" font-weight="600" fill="${rose}">${esc(labels.other)} · ${esc(fmt(incoming))} 条 (${ratioIn}%)</text>
 <rect x="48" y="${y+32}" width="624" height="14" rx="7" fill="${theme.track}"/>
 ${wOut>0?`<rect x="48" y="${y+32}" width="${wOut}" height="14" rx="7" fill="${blue}"/>`:''}
 ${incoming>0?`<rect x="${wOut?48+wOut+2:48}" y="${y+32}" width="${Math.max(6,wOut?624-wOut-2:624)}" height="14" rx="7" fill="${rose}"/>`:''}`
@@ -335,7 +323,7 @@ ${incoming>0?`<rect x="${wOut?48+wOut+2:48}" y="${y+32}" width="${Math.max(6,wOu
   if(habitData?.replyAvg){
     const rMe=durShort(habitData.replyAvg[0]), rPt=durShort(habitData.replyAvg[1])
     const combined=rMe+' / '+rPt
-    replyVal=(textUnits(combined)*20>126)?[`我 ${rMe}`,`收 ${rPt}`]:combined
+    replyVal=(textUnits(combined)*20>126)?[`${meShortLabel} ${rMe}`,`${otherShortLabel} ${rPt}`]:combined
   }else if(habitData?.median!=null){
     replyVal=durShort(habitData.median)
   }
@@ -388,10 +376,10 @@ ${incoming>0?`<rect x="${wOut?48+wOut+2:48}" y="${y+32}" width="${Math.max(6,wOu
     let iceOrFirst='仅单向或未知发送者'
     if(habitData?.icebreakers){
       const iceTot=habitData.icebreakers[0]+habitData.icebreakers[1]
-      if(iceTot>0) iceOrFirst=`我 ${fmt(habitData.icebreakers[0])} 次 · 收到 ${fmt(habitData.icebreakers[1])} 次`
-      else if(habitData.sentFirst!=null) iceOrFirst=`我开场 ${fmt(habitData.sentFirst)} 段 · 收到 ${fmt(habitData.sessions-habitData.sentFirst)} 段`
+      if(iceTot>0) iceOrFirst=`${meShortLabel} ${fmt(habitData.icebreakers[0])} 次 · ${labels.other} ${fmt(habitData.icebreakers[1])} 次`
+      else if(habitData.sentFirst!=null) iceOrFirst=`${meShortLabel}开场 ${fmt(habitData.sentFirst)} 段 · ${labels.other} ${fmt(habitData.sessions-habitData.sentFirst)} 段`
     }
-    const firstDayStr=rhythmData?.known&&rhythmData.days?`我 ${fmt(rhythmData.first)} 天 · 收到 ${fmt(rhythmData.last)} 天(末条)`:'按 UTC+8 统计每日首末'
+    const firstDayStr=rhythmData?.known&&rhythmData.days?`${meShortLabel} ${fmt(rhythmData.first)} 天 · ${labels.other} ${fmt(rhythmData.last)} 天(末条)`:'按 UTC+8 统计每日首末'
     const habitsRows=[
       ['年度对话段落',sessionsStr],
       ['沉默破冰 / 开场',iceOrFirst],
@@ -575,6 +563,7 @@ export function createAnnualPosterController({getContext,requestAnnual}){
         rhythm:$('#posterSecRhythm')?$('#posterSecRhythm').checked:true,
         lexicon:$('#posterSecLexicon')?$('#posterSecLexicon').checked:true
       },
+      labels:getSideLabels(),
       wrapped
     }
   }
@@ -745,11 +734,63 @@ export function createAnnualPosterController({getContext,requestAnnual}){
         if(statusEl) statusEl.textContent='导出 PNG 失败，请尝试导出 SVG。'
       }
     })
+    $('#posterExportDual')?.addEventListener('click',async()=>{
+      const ctx=getContext()
+      if(!ctx?.days?.length || !currentYear) return
+      const statusEl=$('#annualPosterStatus')
+      const btn=$('#posterExportDual')
+      btn.disabled=true
+      try{
+        const stats=computeAnnualStats({
+          year:currentYear,
+          days:ctx.days,
+          distribution:ctx.distribution,
+          events:ctx.events,
+          gap:ctx.gap,
+          media:ctx.media,
+          measured:ctx.measured
+        })
+        const wrapped=cache.get(currentYear)??null
+        const opts=readOptions(wrapped)
+        const colors=resolvePair(opts.palette||'sync',POSTER_THEMES[opts.theme]?opts.theme:'warm',opts.colors)
+        const shareData={
+          total:stats.total,
+          personal:stats.personal,
+          outgoing:stats.outgoing,
+          incoming:stats.incoming,
+          unknown:stats.unknown,
+          activeDays:stats.activeDays,
+          streak:stats.streak,
+          peak:stats.peakCount,
+          voiceCount:stats.voiceCount,
+          callCount:stats.callCount,
+          hours:stats.hours,
+          period:`${stats.firstDay.replaceAll('-','.')} — ${stats.lastDay.replaceAll('-','.')}`,
+          headline:(opts.headline||'').trim()||`${stats.year} 年，把日常写成了长信`,
+          dedication:(opts.dedication||'').trim()||'把普通的日子，认真收藏。',
+          topWords:(wrapped?.words?.clouds?.[0]??[]).slice(0,5),
+          topEmojis:(wrapped?.words?.topEmojis??[]).slice(0,4)
+        }
+        if(statusEl) statusEl.textContent='正在渲染桌面端 1920×1080 与手机端 1080×1920 双端分享图…'
+        const mobileSvg=buildShareCardSVG({...shareData,badge:`ANNUAL SHARE · ${stats.year}`},{...opts,colors,mode:'mobile'})
+        await exportPosterPNG(mobileSvg,`LovePaper-${currentYear}手机分享图-1080x1920.png`,3)
+        await new Promise(r=>setTimeout(r,140))
+        const desktopSvg=buildShareCardSVG({...shareData,badge:`ANNUAL SHARE · ${stats.year}`},{...opts,colors,mode:'desktop'})
+        await exportPosterPNG(desktopSvg,`LovePaper-${currentYear}桌面分享图-1920x1080.png`,3)
+        if(statusEl) statusEl.textContent=`已导出双端适配分享图：${currentYear} 手机端 1080×1920 与桌面端 1920×1080 PNG。`
+      }catch{
+        if(statusEl) statusEl.textContent='双端分享图导出失败，请稍后重试。'
+      }finally{
+        btn.disabled=false
+      }
+    })
     if(typeof document!=='undefined'){
-      document.addEventListener('colors-change',()=>{
-        const box=$('#annualPosterPanel')
-        if(box && !box.hidden) renderPoster()
-      })
+      for(const ev of ['colors-change','labels-change']){
+        document.addEventListener(ev,()=>{
+          const box=$('#annualPosterPanel')
+          if(box && !box.hidden) renderPoster()
+        })
+      }
     }
   }
 

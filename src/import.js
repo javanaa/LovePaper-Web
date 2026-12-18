@@ -41,10 +41,10 @@ export function collector(metadata, count) {
     const wav=audio?audio.path.split(/[\\/]/).pop():undefined
     messages.push({index, resources, wav, outgoing:typeof row.is_sender==='boolean'?row.is_sender:null, at:seconds * 1000, author, kind, text:kind === 'text' ? text : ''})
   }
-  function finish() {
-    if (count !== undefined && count !== rows) issues.unshift({code:'COUNT_MISMATCH'})
+  function finish(declared=count) {
+    if (declared !== undefined && declared !== rows) issues.unshift({code:'COUNT_MISMATCH'})
     return {session:metadata.session, messages, issues, source:{
-    declared:count ?? null, rows,
+    declared:declared ?? null, rows,
     authors:Object.fromEntries(sourceAuthors), kinds:Object.fromEntries(sourceKinds)
     }}
   }

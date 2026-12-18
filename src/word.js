@@ -63,6 +63,18 @@ export function makeWord(book){
         body+='</w:tr></w:tbl>'
         continue
       }
+      if(node.matches('.collagePair[data-collage="side"]')){
+        const half=Math.round((width-180)/2)
+        body+='<w:tbl><w:tblPr><w:tblW w:type="dxa" w:w="'+width+'"/><w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="90" w:type="dxa"/><w:right w:w="90" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid><w:gridCol w:w="'+half+'"/><w:gridCol w:w="'+half+'"/></w:tblGrid><w:tr>'
+        for(let k=0;k<2;k++){
+          body+='<w:tc><w:tcPr><w:tcW w:w="'+half+'" w:type="dxa"/></w:tcPr>'
+          if(node.children[k]) renderPart({children:[node.children[k]]},half-180)
+          else body+='<w:p/>'
+          body+='</w:tc>'
+        }
+        body+='</w:tr></w:tbl>'
+        continue
+      }
       if(!node.matches('.mast,h1,h2,p,.plot,img,canvas,footer')){
         if(!node.matches('.axis')) renderPart(node,width)
         continue

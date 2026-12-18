@@ -6,12 +6,17 @@ export function albumState(){
   if(pending) throw Error('请等待照片处理完成')
   if(cards.length>250) throw Error('工程最多支持 250 项纪念内容')
   let bytes=0
-  return cards.map(({title,caption,row,story,image})=>{
-    bytes+=image?.src.length||0
+  return cards.map(({title,caption,row,story,image,image2,collage})=>{
+    bytes+=(image?.src.length||0)+(image2?.src.length||0)
     if(bytes>64*1024*1024) throw Error('工程超过 64 MiB，请减少照片')
-    return {title,caption,image,quote:row?.index,story:story&&{
+    const item={title,caption,image,quote:row?.index,story:story&&{
       when:story.when,scope:story.scope,ids:story.ids,rule:story.rule
     }}
+    if(image2){
+      item.image2=image2
+      item.collage=collage==='stack'?'stack':'side'
+    }
+    return item
   })
 }
 export function replaceAlbum(items){
@@ -22,7 +27,7 @@ export function replaceAlbum(items){
 const date=at=>new Date(at+28800000).toISOString().slice(0,19).replace('T',' ')
 const node=(tag,text='')=>Object.assign(document.createElement(tag),{textContent:text})
 const scope=()=>[$('#from').value,$('#until').value,$('#gap').value].join('/')
-const label=card=>card.story?'故事 · '+card.story.when:card.row?'摘录 #'+card.row.index:'照片页'
+const label=card=>card.story?'故事 · '+card.story.when:card.row?'摘录 #'+card.row.index:card.image2?(card.collage==='stack'?'双拼画册 · 竖排':'双拼画册 · 横排'):'照片页'
 const storyKey=story=>scope()+'#'+story.ids.join('-')
 export function insertStories(items){
   for(const story of items){
@@ -100,7 +105,7 @@ function button(label,action){
   b.onclick=action
   return b
 }
-async function load(file,card){
+async function load(file,card,slot=1){
   if(!file) return
   const token=generation
   pending++
@@ -108,13 +113,63 @@ async function load(file,card){
   try {
     const image=await photo(file)
     if(token!==generation || (card && !cards.includes(card))) return
-    if(card) card.image=image
-    else cards.push({image,title:'相册里的一天',caption:''})
+    if(card){
+      if(slot===2){
+        card.image2=image
+        if(!card.collage) card.collage='side'
+      }else card.image=image
+    }else cards.push({image,title:'相册里的一天',caption:''})
     $('#albumStatus').textContent='图片已加入。请在导出前确认预览。'
     redraw()
   } catch {
     if(token===generation) $('#albumStatus').textContent='无法读取，请使用 20 MiB 以内的 JPEG、PNG 或 WebP。'
   } finally {if(token===generation) pending--}
+}
+async function loadBatch(fileList,{pairCollage=false}={}){
+  const files=Array.from(fileList||[])
+  if(!files.length) return
+  if(files.length===1 && !pairCollage){await load(files[0]);return}
+  const token=generation
+  pending++
+  $('#albumStatus').textContent=`正在本机处理 ${files.length} 张照片…`
+  const decoded=[]
+  let failed=0
+  try{
+    for(let i=0;i<files.length;i++){
+      if(token!==generation) return
+      try{
+        decoded.push(await photo(files[i]))
+      }catch{failed++}
+    }
+    if(token!==generation) return
+    if(!decoded.length){
+      $('#albumStatus').textContent='无法读取，请使用 20 MiB 以内的 JPEG、PNG 或 WebP。'
+      return
+    }
+    let addedPages=0
+    if(pairCollage){
+      for(let i=0;i<decoded.length;i+=2){
+        if(i+1<decoded.length){
+          cards.push({image:decoded[i],image2:decoded[i+1],collage:'side',title:'双拼画册页',caption:''})
+        }else{
+          cards.push({image:decoded[i],title:decoded.length===1?'双拼画册页':'相册里的一天',caption:''})
+        }
+        addedPages++
+      }
+      if(decoded.length===1){
+        $('#albumStatus').textContent='已加入 1 张照片；可在下方卡片点「配第二张」补齐双拼画册页。'
+      }else{
+        $('#albumStatus').textContent=`已将 ${decoded.length} 张照片编排为 ${addedPages} 页`+(failed?`（${failed} 张未能读取）`:'')+'。'
+      }
+    }else{
+      for(const image of decoded){
+        cards.push({image,title:'相册里的一天',caption:''})
+        addedPages++
+      }
+      $('#albumStatus').textContent=`已加入 ${decoded.length} 张照片，共 ${addedPages} 页`+(failed?`（${failed} 张未能读取）`:'')+'。'
+    }
+    redraw()
+  }finally{if(token===generation) pending--}
 }
 function list(){
   $('#albumCards').replaceChildren()
@@ -142,10 +197,43 @@ function list(){
     file.type='file'
     file.hidden=true
     file.accept='image/jpeg,image/png,image/webp'
-    file.onchange=()=>load(file.files[0],card)
+    file.onchange=()=>{
+      const chosen=file.files[0]
+      file.value=''
+      load(chosen,card,1)
+    }
     panel.append(node('small',label(card)),title,caption,file)
-    panel.append(button(card.image?'换照片':'配照片',()=>file.click()))
-    if(card.image && (card.row||card.story)) panel.append(button('移除照片',()=>{delete card.image;redraw()}))
+    if(card.image && !card.story){
+      const file2=node('input')
+      file2.type='file'
+      file2.hidden=true
+      file2.accept='image/jpeg,image/png,image/webp'
+      file2.onchange=()=>{
+        const chosen=file2.files[0]
+        file2.value=''
+        load(chosen,card,2)
+      }
+      panel.append(file2)
+      panel.append(button(card.image2?'换主图':'换照片',()=>file.click()))
+      panel.append(button(card.image2?'换第二张':'配第二张',()=>file2.click()))
+      if(card.image2){
+        panel.append(button(card.collage==='stack'?'改为横拼':'改为竖拼',()=>{
+          card.collage=card.collage==='stack'?'side':'stack'
+          redraw()
+        }))
+        panel.append(button('拆分为两页',()=>{
+          const second=card.image2
+          delete card.image2
+          delete card.collage
+          cards.splice(i+1,0,{image:second,title:card.title||'相册里的一天',caption:''})
+          redraw()
+        }))
+      }
+    }else{
+      panel.append(button(card.image?'换照片':'配照片',()=>file.click()))
+    }
+    if(card.image && (card.row||card.story) && !card.image2) panel.append(button('移除照片',()=>{delete card.image;redraw()}))
+    // Keep 上移 / 下移 / 删除 as the trailing buttons so nth-last-child selectors stay stable.
     for(const delta of [-1,1]){
       if(cards[i+delta]) panel.append(button(delta<0?'上移':'下移',()=>{
         cards.splice(i,1)
@@ -160,11 +248,22 @@ function list(){
   for(const b of document.querySelectorAll('[data-quote]'))
     b.textContent=cards.some(c=>c.row?.index===Number(b.dataset.quote))?'从纪念刊移除':'加入纪念刊 · 含原文'
 }
+function makeImageNode(im,maxW,maxH,alt){
+  const img=node('img')
+  img.src=im.src
+  img.width=im.width
+  img.height=im.height
+  const scale=Math.min(maxW/im.width,maxH/im.height)
+  img.style.width=(scale*img.width)+'mm'
+  img.style.height=(scale*img.height)+'mm'
+  img.alt=alt
+  return img
+}
 export function appendAlbum(book,top){
   const included=cards.filter(active)
   const quotes=included.filter(c=>c.row).length
   const stories=included.filter(c=>c.story).length
-  const photos=included.filter(c=>c.image).length
+  const photos=included.reduce((n,c)=>n+(c.image?1:0)+(c.image2?1:0),0)
   $('#picked').textContent=cards.length?'当前选区含 '+quotes+' 条原文、'+photos+' 张照片、'+stories+' 个故事。条件不符暂不导出的条目为 '+(cards.length-included.length)+'。':''
   let collection,packed=0
   for(const [i,card] of cards.entries()){
@@ -205,16 +304,20 @@ export function appendAlbum(book,top){
       info.className='caption'
       page.append(info)
     }
-    if(card.image){
-      const img=node('img')
-      img.src=card.image.src
-      img.width=card.image.width
-      img.height=card.image.height
-      const scale=Math.min(162/card.image.width,(card.row?88:130)/card.image.height)
-      img.style.width=(scale*img.width)+'mm'
-      img.style.height=(scale*img.height)+'mm'
-      img.alt='用户选择的纪念照片'
-      page.append(img)
+    if(card.image && card.image2){
+      const mode=card.collage==='stack'?'stack':'side'
+      const wrap=node('div')
+      wrap.className='collagePair'
+      wrap.dataset.collage=mode
+      const slotW=mode==='side'?78:162
+      const slotH=mode==='side'?(card.row?82:118):(card.row?41:58)
+      wrap.append(
+        makeImageNode(card.image,slotW,slotH,'双拼纪念照片 1'),
+        makeImageNode(card.image2,slotW,slotH,'双拼纪念照片 2')
+      )
+      page.append(wrap)
+    }else if(card.image){
+      page.append(makeImageNode(card.image,162,card.row?88:130,'用户选择的纪念照片'))
     }
     if(card.row){
       const m=card.row
@@ -240,9 +343,15 @@ export function appendAlbum(book,top){
   return {quotes,photos,stories}
 }
 $('#newPhoto').onchange=e=>{
-  const file=e.target.files[0]
+  const files=Array.from(e.target.files||[])
   e.target.value=''
-  load(file)
+  loadBatch(files,{pairCollage:false})
 }
 $('#addPhoto').onclick=()=>$('#newPhoto').click()
+$('#newCollage')?.addEventListener('change',e=>{
+  const files=Array.from(e.target.files||[])
+  e.target.value=''
+  loadBatch(files,{pairCollage:true})
+})
+$('#addCollage')?.addEventListener('click',()=>$('#newCollage')?.click())
 $('#removeAlbum').onclick=()=>{clearAlbum();redraw()}

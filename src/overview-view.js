@@ -2,6 +2,10 @@ import {colorsForGraph,share} from './graphs.js'
 import {sum} from './rhythm.js'
 import {download} from './draft.js'
 import {renderPNG} from './charts.js'
+import {normalizeSideLabels,getSideLabels,EXPORT_FONT_STACKS} from './wrapped-core.js'
+export {getSideLabels}
+const OVERVIEW_BODY_FONT=EXPORT_FONT_STACKS.editorial.body
+const OVERVIEW_DISP_FONT=EXPORT_FONT_STACKS.editorial.display
 const $=q=>document.querySelector(q)
 const ns='http://www.w3.org/2000/svg'
 const fmt=n=>Number(n||0).toLocaleString('en-US')
@@ -58,14 +62,15 @@ export function renderOverviewVisuals(data){
   const splitBox=$('#splitVisual')
   splitBox.replaceChildren()
   if(personal && !unknown){
+    const {me,other}=getSideLabels()
     const incoming=personal-outgoing
     const ratioOut=(100*outgoing/personal).toFixed(1)
     const ratioIn=(100*incoming/personal).toFixed(1)
     const head=dom('div','visualHeader')
     head.append(dom('h3','','把生活递到对方面前'),dom('small','',from+' — '+until))
     const legend=dom('div','splitLegend')
-    const leftInfo=dom('span','sideBlue','我：'+fmt(outgoing)+' 条 ('+ratioOut+'%)')
-    const rightInfo=dom('span','sideRose','收到：'+fmt(incoming)+' 条 ('+ratioIn+'%)')
+    const leftInfo=dom('span','sideBlue',me+'：'+fmt(outgoing)+' 条 ('+ratioOut+'%)')
+    const rightInfo=dom('span','sideRose',other+'：'+fmt(incoming)+' 条 ('+ratioIn+'%)')
     legend.append(leftInfo,rightInfo)
     const track=dom('div','splitTrack')
     const barOut=dom('div','splitBarOut')
@@ -98,7 +103,7 @@ export function renderOverviewVisuals(data){
   compBox.append(head)
 
   const grid=dom('div','compositionGrid')
-  const svg=svgEl('svg',{viewBox:'0 0 840 310',width:840,height:310,'font-family':'Microsoft YaHei,system-ui,sans-serif',role:'img','aria-label':'消息类型构成图'})
+  const svg=svgEl('svg',{viewBox:'0 0 840 310',width:840,height:310,'font-family':OVERVIEW_BODY_FONT,role:'img','aria-label':'消息类型构成图'})
   svg.append(svgEl('rect',{width:840,height:310,fill:'#fffdf9',rx:12}))
   const cx=165,cy=155,r=102,strokeW=34
   let angle=-Math.PI/2
@@ -132,15 +137,16 @@ export function renderOverviewVisuals(data){
   addExport(compBox,svg,'LovePaper-消息构成')
 }
 
-export function buildAwards({rhythmData,habitData,overview}){
+export function buildAwards({rhythmData,habitData,overview,labels=getSideLabels()}){
   if(!habitData?.sessions || !habitData.lastSender) return []
+  const {me,other}=normalizeSideLabels(labels)
   const awards=[]
   const rate0=habitData.instantRate?.[0]??0, rate1=habitData.instantRate?.[1]??0
   if((habitData.replyCounts?.[0]??0)>=2 || (habitData.replyCounts?.[1]??0)>=2){
     const meTop=rate0>=rate1
     awards.push({
       kicker:'秒回响应',
-      title:meTop?'秒回响应 · 我':'秒回响应 · 收到',
+      title:'秒回响应 · '+(meTop?me:other),
       metric:'1 分钟内回复 '+(meTop?rate0:rate1)+'% · '+fmt(meTop?habitData.instantReplies[0]:habitData.instantReplies[1])+' 次',
       color:meTop?'blue':'rose',
       glyph:'bolt'
@@ -151,7 +157,7 @@ export function buildAwards({rhythmData,habitData,overview}){
     const meIce=habitData.icebreakers[0]>=habitData.icebreakers[1]
     awards.push({
       kicker:'打破沉默',
-      title:meIce?'破冰先锋 · 我':'破冰先锋 · 收到',
+      title:'破冰先锋 · '+(meIce?me:other),
       metric:'沉默 24 小时后先开口 '+fmt(meIce?habitData.icebreakers[0]:habitData.icebreakers[1])+' 次',
       color:meIce?'blue':'rose',
       glyph:'spark'
@@ -161,7 +167,7 @@ export function buildAwards({rhythmData,habitData,overview}){
     const meFirst=habitData.sentFirst>=partnerFirst
     awards.push({
       kicker:'主动开场',
-      title:meFirst?'对话开场官 · 我':'对话开场官 · 收到',
+      title:'对话开场官 · '+(meFirst?me:other),
       metric:'共主动发起 '+fmt(meFirst?habitData.sentFirst:partnerFirst)+' 段对话',
       color:meFirst?'blue':'rose',
       glyph:'spark'
@@ -172,7 +178,7 @@ export function buildAwards({rhythmData,habitData,overview}){
     awards.push({
       kicker:'深夜陪伴',
       title:'深夜同路人',
-      metric:'23:00–04:59 共交流 '+fmt(night0+night1)+' 条 · 我 '+fmt(night0)+' / 收到 '+fmt(night1),
+      metric:'23:00–04:59 共交流 '+fmt(night0+night1)+' 条 · '+me+' '+fmt(night0)+' / '+other+' '+fmt(night1),
       color:'ink',
       glyph:'moon'
     })
@@ -182,7 +188,7 @@ export function buildAwards({rhythmData,habitData,overview}){
     const meMorn=morn0>=morn1
     awards.push({
       kicker:'晨间问候',
-      title:meMorn?'早安打卡官 · 我':'早安打卡官 · 收到',
+      title:'早安打卡官 · '+(meMorn?me:other),
       metric:'05:00–09:59 共发出 '+fmt(morn0+morn1)+' 条晨间消息',
       color:meMorn?'blue':'rose',
       glyph:'sun'
@@ -194,7 +200,7 @@ export function buildAwards({rhythmData,habitData,overview}){
     awards.push({
       kicker:'温柔追问',
       title:'锲而不舍搭档',
-      metric:'未收到回复时补发 '+fmt(followTot)+' 次 · '+(meFol?'我':'收到')+' 居多',
+      metric:'未收到回复时补发 '+fmt(followTot)+' 次 · '+(meFol?me:other)+' 居多',
       color:meFol?'blue':'rose',
       glyph:'wave'
     })
@@ -238,6 +244,7 @@ function awardEmblemSvg(glyph,color){
 
 export function renderDayEdgeAndHabits(data){
   lastEdge=data
+  const {me,other}=getSideLabels()
   const {rhythmData,habitData,from,until}=data
   const [blue,rose]=colorsForGraph()
   const cardsBox=$('#habitCards')
@@ -258,10 +265,10 @@ export function renderDayEdgeAndHabits(data){
       card.append(dom('h3','',title))
       const pair=dom('div','habitPair')
       const a=dom('div','')
-      a.append(dom('small','','我'),dom('strong','',v1))
+      a.append(dom('small','',me),dom('strong','',v1))
       a.querySelector('strong').style.color=blue
       const b=dom('div','')
-      b.append(dom('small','','收到'),dom('strong','',v2))
+      b.append(dom('small','',other),dom('strong','',v2))
       b.querySelector('strong').style.color=rose
       pair.append(a,b)
       card.append(pair,dom('p','note',desc))
@@ -296,9 +303,9 @@ export function renderDayEdgeAndHabits(data){
       }
       awardsBox.append(list)
 
-      const svg=svgEl('svg',{viewBox:'0 0 840 340',width:840,height:340,'font-family':'Microsoft YaHei,system-ui,sans-serif',role:'img','aria-label':'双人互动印记'})
+      const svg=svgEl('svg',{viewBox:'0 0 840 340',width:840,height:340,'font-family':OVERVIEW_BODY_FONT,role:'img','aria-label':'双人互动印记'})
       svg.append(svgEl('rect',{width:840,height:340,fill:'#fffdf9',rx:12}))
-      svg.append(svgEl('text',{x:34,y:42,'font-size':22,'font-family':'Georgia,SimSun,serif',fill:'#233c38'},'双人互动印记'))
+      svg.append(svgEl('text',{x:34,y:42,'font-size':22,'font-family':OVERVIEW_DISP_FONT,fill:'#233c38'},'双人互动印记'))
       svg.append(svgEl('text',{x:806,y:42,'text-anchor':'end','font-size':12,fill:'#6c7571'},from+' — '+until))
       svg.append(svgEl('line',{x1:34,y1:58,x2:806,y2:58,stroke:'#e4ded4'}))
       awards.forEach((aw,idx)=>{
@@ -308,7 +315,7 @@ export function renderDayEdgeAndHabits(data){
         svg.append(svgEl('circle',{cx:x+20,cy:y+28,r:16,fill:'none',stroke:c,'stroke-width':1.5,opacity:0.5}))
         svg.append(svgEl('circle',{cx:x+20,cy:y+28,r:5,fill:c,opacity:0.8}))
         svg.append(svgEl('text',{x:x+48,y:y+15,'font-size':11,fill:'#6c7571'},aw.kicker))
-        svg.append(svgEl('text',{x:x+48,y:y+35,'font-size':17,'font-family':'Georgia,SimSun,serif',fill:'#233c38'},aw.title))
+        svg.append(svgEl('text',{x:x+48,y:y+35,'font-size':17,'font-family':OVERVIEW_DISP_FONT,fill:'#233c38'},aw.title))
         svg.append(svgEl('text',{x:x+48,y:y+55,'font-size':12,fill:'#5b6b66'},aw.metric))
       })
       addExport(awardsBox,svg,'LovePaper-互动印记')
@@ -324,7 +331,7 @@ export function renderDayEdgeAndHabits(data){
     const head=dom('div','visualHeader')
     head.append(dom('h3','','一天的首末，聊天的开头'),dom('small','',from+' — '+until+' · '+fmt(rhythmData.days)+' 个有记录日 · '+fmt(habitData?.sessions||0)+' 段对话'))
     edgeBox.append(head)
-    const svg=svgEl('svg',{viewBox:'0 0 880 280',width:880,height:280,'font-family':'Microsoft YaHei,system-ui,sans-serif',role:'img','aria-label':'一天首末与每月开头比例'})
+    const svg=svgEl('svg',{viewBox:'0 0 880 280',width:880,height:280,'font-family':OVERVIEW_BODY_FONT,role:'img','aria-label':'一天首末与每月开头比例'})
     svg.append(svgEl('rect',{width:880,height:280,fill:'#fffdf9',rx:12}))
 
     const drawDonut=(cx,cy,title,meVal,allVal)=>{
@@ -332,7 +339,7 @@ export function renderDayEdgeAndHabits(data){
       const otherVal=allVal-meVal
       const meDominant=meVal>=otherVal
       const mainPct=(100*(meDominant?meVal:otherVal)/allVal).toFixed(1)+'%'
-      const mainWho=meDominant?'我':'收到'
+      const mainWho=meDominant?me:other
       const mainColor=meDominant?blue:rose
       const r=54,sw=17
       const aMe=meVal/allVal*(Math.PI*2)
@@ -346,9 +353,9 @@ export function renderDayEdgeAndHabits(data){
       svg.append(svgEl('text',{x:cx,y:cy+4,'text-anchor':'middle','font-size':24,'font-weight':700,fill:mainColor,'font-family':'Georgia,serif'},mainPct))
       svg.append(svgEl('text',{x:cx,y:cy+22,'text-anchor':'middle','font-size':12,fill:'#646f6c'},mainWho))
       svg.append(svgEl('circle',{cx:cx-48,cy:226,r:4,fill:blue}))
-      svg.append(svgEl('text',{x:cx-38,y:230,'font-size':12,fill:'#4e5855'},'我 '+fmt(meVal)+' 天'))
+      svg.append(svgEl('text',{x:cx-38,y:230,'font-size':12,fill:'#4e5855'},me+' '+fmt(meVal)+' 天'))
       svg.append(svgEl('circle',{cx:cx-48,cy:248,r:4,fill:rose}))
-      svg.append(svgEl('text',{x:cx-38,y:252,'font-size':12,fill:'#4e5855'},'收到 '+fmt(otherVal)+' 天'))
+      svg.append(svgEl('text',{x:cx-38,y:252,'font-size':12,fill:'#4e5855'},other+' '+fmt(otherVal)+' 天'))
     }
     drawDonut(112,126,'每天的第一条消息',rhythmData.first,rhythmData.days)
     drawDonut(312,126,'每天的最后一条消息',rhythmData.last,rhythmData.days)
@@ -356,9 +363,9 @@ export function renderDayEdgeAndHabits(data){
     const series=habitData?.monthlyInitiators||[]
     svg.append(svgEl('text',{x:462,y:34,'font-size':14,fill:'#334441'},'每月聊天段，由谁开头'))
     svg.append(svgEl('line',{x1:462,y1:58,x2:482,y2:58,stroke:blue,'stroke-width':2.5}))
-    svg.append(svgEl('text',{x:488,y:62,'font-size':12,fill:'#4e5855'},'我'))
+    svg.append(svgEl('text',{x:488,y:62,'font-size':12,fill:'#4e5855'},me))
     svg.append(svgEl('line',{x1:535,y1:58,x2:555,y2:58,stroke:rose,'stroke-width':2.5,'stroke-dasharray':'4 3'}))
-    svg.append(svgEl('text',{x:561,y:62,'font-size':12,fill:'#4e5855'},'收到'))
+    svg.append(svgEl('text',{x:561,y:62,'font-size':12,fill:'#4e5855'},other))
     const x0=470,x1=848,y0=206,y1=82
     for(const pct of [0,25,50,75,100]){
       const y=y0-(y0-y1)*(pct/100)
@@ -402,9 +409,9 @@ export function renderDayEdgeAndHabits(data){
     head.append(dom('h3','','各自的表达方式'),dom('small','',from+' — '+until))
     const colors=[blue,rose,'#6a9586','#be8e4b','#a6a098']
     const names=['文字与引用','表情','图片','语音','其他']
-    const svg=svgEl('svg',{viewBox:'0 0 840 190',width:840,height:190,'font-family':'Microsoft YaHei,system-ui,sans-serif',role:'img','aria-label':'各自的消息类型占比'})
+    const svg=svgEl('svg',{viewBox:'0 0 840 190',width:840,height:190,'font-family':OVERVIEW_BODY_FONT,role:'img','aria-label':'各自的消息类型占比'})
     svg.append(svgEl('rect',{width:840,height:190,fill:'#fffdf9',rx:12}))
-    for(const [rowIdx,sideIdx,title] of [[0,1,'我'],[1,2,'收到']]){
+    for(const [rowIdx,sideIdx,title] of [[0,1,me],[1,2,other]]){
       const vals=rhythmData.types.map(t=>t[sideIdx])
       const total=vals.reduce((a,b)=>a+b,0)
       const y=38+rowIdx*64
@@ -429,9 +436,11 @@ export function renderDayEdgeAndHabits(data){
   }
 }
 if(typeof document!=='undefined'){
-  document.addEventListener('colors-change',()=>{
-    if($('article')?.hidden) return
-    if(lastOverview) renderOverviewVisuals(lastOverview)
-    if(lastEdge) renderDayEdgeAndHabits(lastEdge)
-  })
+  for(const ev of ['colors-change','labels-change']){
+    document.addEventListener(ev,()=>{
+      if($('article')?.hidden) return
+      if(lastOverview) renderOverviewVisuals(lastOverview)
+      if(lastEdge) renderDayEdgeAndHabits(lastEdge)
+    })
+  }
 }

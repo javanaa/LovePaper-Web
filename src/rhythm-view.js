@@ -1,6 +1,7 @@
 import {graph,draw,svg,names,categories,share} from './graphs.js'
 import {summary,sum} from './rhythm.js'
 import {download} from './draft.js'
+import {getSideLabels} from './overview-view.js'
 const $=q=>document.querySelector(q)
 let current,selected=0,model
 export function showRhythm(data){
@@ -79,8 +80,9 @@ function appendix(book,top,types){
       row.className='typeLine'
     }
     if(current.known){
+      const {me}=getSideLabels()
       add('h2','每天的开头与结尾')
-      add('p','在有非系统消息的 '+current.days+' 天中，我发出当天第一条的有 '+current.first+' 天（'+share(current.first,current.days)+'），发出最后一条的有 '+current.last+' 天（'+share(current.last,current.days)+'）。')
+      add('p','在有非系统消息的 '+current.days+' 天中，'+me+'发出当天第一条的有 '+current.first+' 天（'+share(current.first,current.days)+'），发出最后一条的有 '+current.last+' 天（'+share(current.last,current.days)+'）。')
     }
     add('footer','按 UTC+8 自然日统计。文字含引用回复，其他含通话记录、视频、文件等。无法细分的应用消息计入其他。')
     book.append(page)

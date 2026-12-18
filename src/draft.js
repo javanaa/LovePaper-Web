@@ -15,6 +15,7 @@ export function validateDraft(d,key) {
     new Date(s).toISOString().slice(0,10)===s
   if(d?.version!==1 || !key || d.key!==key) throw Error('草稿与本次导入的文件不匹配')
   if([d.primary,d.secondary].some(v=>v!==undefined&&!/^#[a-f0-9]{6}$/i.test(v))) throw Error('配色无效')
+  if([d.meName,d.otherName].some(v=>v!==undefined&&!valid(v,20))) throw Error('称呼设置无效')
   if(d.order!==undefined&&(!Array.isArray(d.order)||d.order.length!==5||
     !['main','hours','types','rhythm','album'].every(k=>d.order.includes(k))))throw Error('页面顺序无效')
   if(d.splitWidth!==undefined&&(!Number.isInteger(d.splitWidth)||d.splitWidth<35||d.splitWidth>65))throw Error('栏宽无效')

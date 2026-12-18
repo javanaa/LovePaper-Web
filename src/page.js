@@ -10,16 +10,51 @@ import {showRhythm} from './rhythm-view.js'
 import {habitDetails} from './habits.js'
 import {combine} from './distribution.js'
 import {importLocal} from './client.js'
-import {renderOverviewVisuals,renderDayEdgeAndHabits} from './overview-view.js'
+import {renderOverviewVisuals,renderDayEdgeAndHabits,getSideLabels} from './overview-view.js'
 import {setupWrapped,openWrapped,closeWrapped} from './wrapped.js'
 import {createAnnualPosterController} from './annual-poster.js'
+import {parseQuickChatText} from './csv.js'
 const $=s=>document.querySelector(s)
 const status=text=>$('#status').textContent=text
-let isDemo,needsReview,job,events,days=[],distribution=new Map()
+let isDemo,needsReview,job,events,days=[],distribution=new Map(),pendingStudio=null
+const openFold=el=>{
+  let node=el
+  while(node){
+    const d=node.closest?.('details.appleFold')
+    if(!d) break
+    d.open=true
+    node=d.parentElement
+  }
+}
 const annualPoster=createAnnualPosterController({
   getContext:()=>{const {media,measured}=getMediaSnapshot();return {days,distribution,events,gap:Number($('#gap')?.value||60),media,measured}},
   requestAnnual
 })
+const PREFS_KEY='lovepaper:prefs:v1'
+const HEX_COLOR=/^#[0-9a-fA-F]{6}$/
+function loadPrefs(){
+  try{
+    const raw=localStorage.getItem(PREFS_KEY)
+    if(!raw) return
+    const p=JSON.parse(raw)
+    if(HEX_COLOR.test(p?.primary) && $('#primary')) $('#primary').value=p.primary
+    if(HEX_COLOR.test(p?.secondary) && $('#secondary')) $('#secondary').value=p.secondary
+    if(typeof p?.me==='string' && $('#labelMe')) $('#labelMe').value=p.me.slice(0,16)
+    if(typeof p?.other==='string' && $('#labelOther')) $('#labelOther').value=p.other.slice(0,16)
+  }catch{}
+}
+function savePrefs(){
+  try{
+    localStorage.setItem(PREFS_KEY,JSON.stringify({
+      primary:$('#primary')?.value||'#356a90',
+      secondary:$('#secondary')?.value||'#b84969',
+      me:($('#labelMe')?.value||'').slice(0,16),
+      other:($('#labelOther')?.value||'').slice(0,16)
+    }))
+  }catch{}
+}
+loadPrefs()
+document.addEventListener('colors-change',savePrefs)
 function reset() {
   showRhythm(null)
   setMedia(null)
@@ -39,11 +74,14 @@ function reset() {
   $('#hours').replaceChildren()
   $('#clock').textContent=''
   $('article').hidden=$('progress').hidden=$('#stop').hidden=true
+  for(const d of document.querySelectorAll('details.appleFold')) d.open=false
   const countDetails=$('#counts')?.closest('details');if(countDetails) countDetails.open=false
   $('#bars').replaceChildren()
   for(const id of ['counts','audit','total','active','peak','kpiStreak','kpiVoice','kpiCalls','detail','split','types']) if($('#'+id)) $('#'+id).textContent=''
   for(const id of ['splitVisual','compositionVisual','habitCards','awardsVisual','dayEdgeVisual','sideCompositionVisual']) if($('#'+id)){$('#'+id).replaceChildren();$('#'+id).hidden=true}
-  for(const id of ['file','from','until']) $('#'+id).value=''
+  for(const id of ['file','from','until','wrappedHeadline']) if($('#'+id)) $('#'+id).value=''
+  if($('#quickTextPanel')) $('#quickTextPanel').hidden=true
+  if($('#quickTextStatus')) $('#quickTextStatus').textContent=''
   status('')
 }
 function range(a,b) {
@@ -57,8 +95,10 @@ function showHabits() {
   const end=Date.parse($('#until').value+'T00:00:00+08:00')/1000+86400
   if(!(end>start)) { $('#habits').textContent='请选择有效日期'; return null }
   const h=habitDetails(events,Number($('#gap').value),start,end)
+  const {me}=getSideLabels()
+  const meLead=me==='我'?'我先发':me+'先发'
   $('#habits').textContent=h.sessions?h.sessions+' 段 · 最长 '+h.longest+' 条'+
-    (h.sentFirst===null?'':' · 我先发 '+h.sentFirst+' 段')+
+    (h.sentFirst===null?'':' · '+meLead+' '+h.sentFirst+' 段')+
     (h.median===null?' · 暂无可核对的换人间隔':' · 换人 '+h.switches+' 次，间隔中位数 '+h.median+' 秒'):'没有非系统消息'
   return h
 }
@@ -100,10 +140,12 @@ function render() {
   const system=kinds.get('system')??0
   const personal=totalCount-system
   const ratio=n=>personal?(100*n/personal).toFixed(1)+'%':'—'
+  const {me,other}=getSideLabels()
+  const meOutLabel=me==='我'?'我发出':me
   $('#split').textContent='系统记录 '+system+' 条 · 非系统消息 '+personal+' 条'+
-    (unknown?' · 仅按发送者分组，无法确定收发方向':personal?' · 我发出 '+outgoing+'（'+ratio(outgoing)+'） · 收到 '+(personal-outgoing)+'（'+ratio(personal-outgoing)+'）':'')
+    (unknown?' · 仅按发送者分组，无法确定收发方向':personal?' · '+meOutLabel+' '+outgoing+'（'+ratio(outgoing)+'） · '+other+' '+(personal-outgoing)+'（'+ratio(personal-outgoing)+'）':'')
   $('#types').textContent=[['text','文本'],['image','图片'],['voice','语音'],['emoji','动画表情'],['voip','通话记录'],['video','视频']]
-    .map(([key,title])=>title+' '+(kinds.get(key)??0)).join('　')
+    .map(([key,title])=>title+' '+(kinds.get(key)??0)).join(' · ')
   renderOverviewVisuals({
     total:totalCount,personal,outgoing,unknown,activeDays:rows.length,
     streak:calcStreak(rows),peak,voiceCount:kinds.get('voice')??0,callCount:kinds.get('voip')??0,
@@ -164,6 +206,46 @@ $('#reset').onclick=()=>range(days[0][0],days.at(-1)[0])
 $('#from').onchange=$('#until').onchange=render
 $('#clear').onclick=reset
 $('#stop').onclick=()=>job?.cancel()
+const syncLabels=()=>{
+  savePrefs()
+  if(!days.length && !events) return
+  showHabits()
+  const rows=selection()
+  const totalCount=rows.reduce((n,[,v])=>n+v,0)
+  const {kinds,outgoing,unknown}=combine(distribution,rows.map(([date])=>date))
+  const system=kinds.get('system')??0
+  const personal=totalCount-system
+  const ratio=n=>personal?(100*n/personal).toFixed(1)+'%':'—'
+  const {me,other}=getSideLabels()
+  const meOutLabel=me==='我'?'我发出':me
+  $('#split').textContent='系统记录 '+system+' 条 · 非系统消息 '+personal+' 条'+
+    (unknown?' · 仅按发送者分组，无法确定收发方向':personal?' · '+meOutLabel+' '+outgoing+'（'+ratio(outgoing)+'） · '+other+' '+(personal-outgoing)+'（'+ratio(personal-outgoing)+'）':'')
+  document.dispatchEvent(new Event('labels-change'))
+}
+$('#labelMe')?.addEventListener('input',syncLabels)
+$('#labelOther')?.addEventListener('input',syncLabels)
+$('#resetLabels')?.addEventListener('click',()=>{
+  if($('#labelMe')) $('#labelMe').value=''
+  if($('#labelOther')) $('#labelOther').value=''
+  syncLabels()
+})
+for(const link of document.querySelectorAll('nav a')){
+  link.addEventListener('click',e=>{
+    const href=link.getAttribute('href')
+    if(!href?.startsWith('#')) return
+    const target=document.querySelector(href)
+    if(!target) return
+    e.preventDefault()
+    openFold(target)
+    for(const a of document.querySelectorAll('nav a')) a.removeAttribute('aria-current')
+    link.setAttribute('aria-current','location')
+    target.scrollIntoView({behavior:'smooth',block:'start'})
+  })
+}
+document.addEventListener('click',e=>{
+  const ctrl=e.target?.closest?.('button,input,select,textarea')
+  if(ctrl && !ctrl.closest('summary')) openFold(ctrl)
+},true)
 $('#choose').onclick=()=>$('#file').click()
 $('#file').onchange=e=>{if(e.target.files.length) load(e.target.files[0])}
 for(const type of ['dragover','dragleave','drop']) {
@@ -183,11 +265,44 @@ $('#demo').onclick=()=>{
   }
   load(new Blob([rows.join('\n')]),true)
 }
-if($('#aboutOpenBtn')) $('#aboutOpenBtn').onclick=()=>{
+if($('#headerStartBtn')) $('#headerStartBtn').onclick=()=>$('#file')?.click()
+if($('#aboutOpenBtn')) $('#aboutOpenBtn').onclick=e=>{
   const box=$('#aboutPaper')
   if(!box) return
+  e.preventDefault()
   box.open=true
   box.scrollIntoView({behavior:'smooth',block:'nearest'})
+}
+for(const btn of document.querySelectorAll('[data-launch-demo]')){
+  btn.addEventListener('click',()=>{
+    pendingStudio=btn.dataset.launchDemo||null
+    $('#demoRich')?.click()
+  })
+}
+{
+  const stageTabs=[...document.querySelectorAll('.heroStageTab')]
+  const stagePanes=[...document.querySelectorAll('.heroStagePane')]
+  const stageTry=$('#heroStageTry')
+  const stageLabels={journal:'用样刊打开纪念刊 →',poster:'用样刊生成海报 →',wrapped:'用样刊放映故事 →'}
+  const selectStage=key=>{
+    for(const t of stageTabs) t.setAttribute('aria-selected',String(t.dataset.stage===key))
+    for(const p of stagePanes) p.hidden=p.dataset.stagePane!==key
+    if(stageTry){stageTry.dataset.stageTry=key;stageTry.textContent=stageLabels[key]||'用样刊试做此版式 →'}
+  }
+  for(const tab of stageTabs){
+    tab.addEventListener('click',()=>selectStage(tab.dataset.stage))
+    tab.addEventListener('keydown',e=>{
+      if(e.key!=='ArrowRight'&&e.key!=='ArrowLeft') return
+      const i=stageTabs.indexOf(tab)
+      const next=stageTabs[(i+(e.key==='ArrowRight'?1:-1)+stageTabs.length)%stageTabs.length]
+      selectStage(next.dataset.stage)
+      next.focus()
+    })
+  }
+  stageTry?.addEventListener('click',()=>{
+    pendingStudio=stageTry.dataset.stageTry||'poster'
+    $('#demoRich')?.click()
+  })
 }
 if($('#footerCreatorBtn')) $('#footerCreatorBtn').onclick=()=>{
   const btn=$('#footerCreatorBtn'),drawer=$('#creatorDrawer')
@@ -227,9 +342,63 @@ if($('#demoRich')) $('#demoRich').onclick=()=>{
   }
   load(new Blob([rows.join('\n')]),true)
 }
+if(/MicroMessenger/i.test(navigator.userAgent) && $('#wechatWarn')) $('#wechatWarn').hidden=false
+$('#wechatWarnClose')?.addEventListener('click',()=>{if($('#wechatWarn')) $('#wechatWarn').hidden=true})
+$('#quickTextBtn')?.addEventListener('click',()=>{
+  const panel=$('#quickTextPanel')
+  if(!panel) return
+  const show=panel.hidden
+  panel.hidden=!show
+  if(show) ($('#quickTextInput')?.value.trim()?$('#quickTextInput'):$('#quickMe'))?.focus()
+})
+$('#quickTextClose')?.addEventListener('click',()=>{if($('#quickTextPanel')) $('#quickTextPanel').hidden=true})
+$('#quickTextSample')?.addEventListener('click',()=>{
+  if($('#quickMe')) $('#quickMe').value='阿明'
+  if($('#quickOther')) $('#quickOther').value='小夏'
+  if($('#quickTextInput')) $('#quickTextInput').value=[
+    '阿明 2025-05-20 08:15:00',
+    '早安！今天出门带伞了吗 ☀️',
+    '',
+    '小夏 2025-05-20 08:17:00',
+    '带啦，刚挤上地铁～晚上想吃热乎的火锅 🍲',
+    '',
+    '阿明 2025-05-20 12:31:00',
+    '[图片]',
+    '路过楼下买了你喜欢的草莓大福 🍓',
+    '',
+    '小夏 2025-05-20 12:33:00',
+    '哈哈哈哈太懂我了 😂😂',
+    '',
+    '小夏 2025-05-20 23:12:00',
+    '到家了，晚安好梦 🌙',
+    '',
+    '阿明 2025-05-20 23:14:00',
+    '晚安，明天见 ❤️'
+  ].join('\n')
+  if($('#quickTextStatus')) $('#quickTextStatus').textContent=''
+})
+$('#quickTextBuild')?.addEventListener('click',()=>{
+  const raw=$('#quickTextInput')?.value??''
+  const typedMe=$('#quickMe')?.value.trim()||''
+  const typedOther=$('#quickOther')?.value.trim()||''
+  const meName=typedMe||$('#labelMe')?.value.trim()||'我'
+  const otherName=typedOther||$('#labelOther')?.value.trim()||'对方'
+  try {
+    const messages=parseQuickChatText(raw,{meName,otherName})
+    if($('#quickTextStatus')) $('#quickTextStatus').textContent=''
+    const payload=JSON.stringify({metadata:{application:'Moect',session:'quick-text'},messages,count:messages.length})
+    const presetLabels=(typedMe||typedOther)?{...(typedMe?{me:typedMe}:{}),...(typedOther?{other:typedOther}:{})}:null
+    load(new Blob([payload]),false,presetLabels)
+  } catch(e) {
+    if($('#quickTextStatus')) $('#quickTextStatus').textContent=e.message==='EMPTY_QUICK_TEXT'?'请先粘贴或输入至少一条聊天内容。':'解析失败：'+e.message
+  }
+})
 const labels={ZIP_LIMIT:'压缩包超出大小、数量或压缩率限制',MULTIPLE_FILES:'有多个候选文件，请在本地解压后单独选择',NO_CHAT_FILE:'未找到 JSON、JSONL 或 CSV',MULTIPLE_SESSIONS:'包含多个会话，请分别导出'}
-async function load(file,demo=false) {
+async function load(file,demo=false,presetLabels=null) {
   reset()
+  if(presetLabels?.me && $('#labelMe')) $('#labelMe').value=presetLabels.me
+  if(presetLabels?.other && $('#labelOther')) $('#labelOther').value=presetLabels.other
+  if(presetLabels) savePrefs()
   status('正在本地读取并核对…')
   $('progress').hidden=$('#stop').hidden=false
   $('progress').removeAttribute('value')
@@ -255,7 +424,13 @@ async function load(file,demo=false) {
     $('#reset').disabled=!days.length
     if(days.length) $('#reset').click()
     else render()
+    const targetStudio=pendingStudio
+    pendingStudio=null
+    if(targetStudio==='poster') $('#annualPosterBtn')?.click()
+    else if(targetStudio==='wrapped') $('#openWrapped')?.click()
+    else if(targetStudio==='journal') $('#print')?.click()
   } catch(e) {
+    pendingStudio=null
     if(current===job) status(e.name==='AbortError'?'已取消':labels[e.message]??'无法导入，请检查文件格式。'+e.message)
   } finally {
     if(current===job) {job=null; $('progress').hidden=$('#stop').hidden=true}

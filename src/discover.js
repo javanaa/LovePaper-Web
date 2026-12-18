@@ -1,6 +1,7 @@
 import {download} from './draft.js'
 import {share,colorsForGraph} from './graphs.js'
 import {renderPNG} from './charts.js'
+import {HEART_VIEWBOX,heartOutlinePoints,heartSvgPath,heartBackdropForPalette,computeWordCloudLayout} from './cloud-core.js'
 const $=s=>document.querySelector(s)
 const labels=['全部','发出','收到','方向未知']
 const palettes=[
@@ -164,36 +165,21 @@ function svgNode(tag,attrs){
   for(const [k,v] of Object.entries(attrs)) el.setAttribute(k,v)
   return el
 }
-function heartPath(cx,cy,s){
-  const pts=[]
-  for(let k=0;k<120;k++){
-    const t=k/120*Math.PI*2
-    const x=cx+s*16*Math.pow(Math.sin(t),3)
-    const y=cy-s*(13*Math.cos(t)-5*Math.cos(2*t)-2*Math.cos(3*t)-Math.cos(4*t))
-    pts.push([x.toFixed(1),y.toFixed(1)].join(','))
-  }
-  return 'M '+pts.join(' L ')+' Z'
-}
-function inHeart(x,y,w,h,cx,cy,sx,sy){
-  const corners=[[x,y],[x-w/2,y-h/2],[x+w/2,y-h/2],[x-w/2,y+h/2],[x+w/2,y+h/2]]
-  return corners.every(([px,py])=>{
-    const u=(px-cx)/sx, v=-(py-cy)/sy
-    const a=u*u+v*v-1
-    return a*a*a-u*u*v*v*v<=-0.04
-  })
-}
-const family='"Microsoft YaHei",sans-serif'
-let lastShape='oval'
+const family='"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif'
+let lastShape='oval',lastBackdrop=heartBackdropForPalette(0,false)
 export function cloud(){
   if(!result) return
   const i=Number($('#side').value)
   const heart=$('#cloudShape')?.value==='heart'
   lastShape=heart?'heart':'oval'
-  const colors=[...(palettes[$('#palette').selectedIndex]??palettes[0])]
-  if(document.documentElement.dataset.custom==='yes'||heart){
+  const palIndex=$('#palette').selectedIndex??0
+  const isCustom=document.documentElement.dataset.custom==='yes'
+  const colors=[...(palettes[palIndex]??palettes[0])]
+  if(isCustom){
     colors[0]=$('#primary')?.value||colors[0]
     colors[1]=$('#secondary')?.value||colors[1]
   }
+  lastBackdrop=heartBackdropForPalette(palIndex,isCustom)
   const words=result.clouds[i]
   const box=$('#cloud')
   box.replaceChildren()
@@ -201,41 +187,38 @@ export function cloud(){
   $('#wordProbe').textContent=words.length?'指向词语查看命中数，点击检索。':'没有符合条件的词语。'
   layout=[]
   if(!words.length) return
-  const W=840,H=heart?460:410
+  const ctx=document.createElement('canvas').getContext('2d')
+  const computed=computeWordCloudLayout(words,{
+    sideIndex:i,
+    heart,
+    colors,
+    measureWidth:(word,size)=>{
+      ctx.font='600 '+size+'px '+family
+      return ctx.measureText(word).width
+    }
+  })
+  const {width:W,height:H,items}=computed
   const svg=svgNode('svg',{viewBox:`0 0 ${W} ${H}`,width:W,height:H,'font-family':family,'font-weight':600})
   box.append(svg)
   svg.append(svgNode('rect',{width:W,height:H,fill:'#fffcf6',rx:12}))
-  if(heart) svg.append(svgNode('path',{d:heartPath(420,218,12.2),fill:'#fdf2f4'}))
-  const ctx=document.createElement('canvas').getContext('2d')
-  const max=Math.max(...words.map(w=>w.counts[i]))
-  for(const {word,counts} of words){
-    const count=counts[i]
-    let size=Math.round((heart?13:15)+(heart?34:43)*Math.sqrt(count/max))
-    let placed=false
-    while(!placed && size>=12){
-      ctx.font='600 '+size+'px '+family
-      const width=Math.ceil(ctx.measureText(word).width)+10,height=Math.ceil(size*1.28)+4
-      const steps=heart?2200:1700
-      for(let step=0;step<steps;step++){
-        const angle=step*.37,r=(heart?4.1:5.4)*Math.sqrt(step)
-        const x=Math.round(420+(heart?1.22:2)*r*Math.cos(angle))
-        const y=Math.round((heart?246:205)+r*Math.sin(angle))
-        if(heart?!inHeart(x,y,width,height,420,278,170,162):(x<width/2||x+width/2>W||y<height/2||y+height/2>H)) continue
-        if(layout.some(v=>2*Math.abs(v.x-x)<width+v.width&&2*Math.abs(v.y-y)<height+v.height)) continue
-        const color=heart&&(counts[1]||counts[2])?(counts[1]>=counts[2]?colors[0]:colors[1]):colors[layout.length%colors.length]
-        const info=word+' · '+labels[i]+' '+count+' 条'+(counts[1]||counts[2]?'（我 '+counts[1]+' / 收到 '+counts[2]+'）':'')
-        const t=svgNode('text',{x,y:y+size*.34,'text-anchor':'middle','font-size':size,fill:color,tabindex:0,role:'button','aria-label':info})
-        t.textContent=word
-        t.onfocus=t.onpointerenter=()=>$('#wordProbe').textContent=info
-        t.onclick=()=>actions.search(word)
-        t.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();actions.search(word)}}
-        svg.append(t)
-        layout.push({x,y,width,height,word,size,color})
-        placed=true
-        break
-      }
-      size-=Math.max(1,Math.floor(size*.18))
-    }
+  if(heart){
+    svg.append(svgNode('path',{
+      d:heartSvgPath(HEART_VIEWBOX.cx,HEART_VIEWBOX.cy,HEART_VIEWBOX.scale),
+      fill:lastBackdrop.fill,
+      stroke:lastBackdrop.stroke,
+      'stroke-width':'1.5'
+    }))
+  }
+  for(const item of items){
+    const {word,counts,count,x,y,size,color}=item
+    const info=word+' · '+labels[i]+' '+count+' 条'+(counts[1]||counts[2]?'（我 '+counts[1]+' / 收到 '+counts[2]+'）':'')
+    const t=svgNode('text',{x,y:y+size*.34,'text-anchor':'middle','font-size':size,fill:color,tabindex:0,role:'button','aria-label':info})
+    t.textContent=word
+    t.onfocus=t.onpointerenter=()=>$('#wordProbe').textContent=info
+    t.onclick=()=>actions.search(word)
+    t.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();actions.search(word)}}
+    svg.append(t)
+    layout.push(item)
   }
 }
 export let linkedDiscovery
@@ -277,7 +260,7 @@ export function setupDiscovery(handlers){
     download(new Blob([new XMLSerializer().serializeToString(copy)],{type:'image/svg+xml'}),'LovePaper-词云.svg')
   }
   $('#cloudPNG').onclick=()=>{
-    const H=lastShape==='heart'?460:410
+    const H=lastShape==='heart'?HEART_VIEWBOX.height:410
     const canvas=document.createElement('canvas')
     canvas.width=1680
     canvas.height=H*2
@@ -286,16 +269,15 @@ export function setupDiscovery(handlers){
     ctx.fillStyle='#fffcf6'
     ctx.fillRect(0,0,840,H)
     if(lastShape==='heart'){
-      ctx.fillStyle='#fdf2f4'
+      const pts=heartOutlinePoints(HEART_VIEWBOX.cx,HEART_VIEWBOX.cy,HEART_VIEWBOX.scale)
+      ctx.fillStyle=lastBackdrop.fill
+      ctx.strokeStyle=lastBackdrop.stroke
+      ctx.lineWidth=1.5
       ctx.beginPath()
-      for(let k=0;k<120;k++){
-        const t=k/120*Math.PI*2
-        const x=420+12.2*16*Math.pow(Math.sin(t),3)
-        const y=218-12.2*(13*Math.cos(t)-5*Math.cos(2*t)-2*Math.cos(3*t)-Math.cos(4*t))
-        if(k) ctx.lineTo(x,y); else ctx.moveTo(x,y)
-      }
+      pts.forEach(([px,py],idx)=>{if(idx)ctx.lineTo(px,py);else ctx.moveTo(px,py)})
       ctx.closePath()
       ctx.fill()
+      ctx.stroke()
     }
     ctx.textAlign='center'
     for(const {word,size,color,x,y} of layout){

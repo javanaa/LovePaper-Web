@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {zipSync,strToU8} from '../node_modules/fflate/esm/browser.js'
 import {inspectFile} from '../src/file.js'
-import {header} from '../src/csv.js'
+import {header,parseQuickChatText} from '../src/csv.js'
 import {json,jsonl} from './synthetic.js'
 
 const csv='\uFEFF'+header+'\r\n2026-01-02 00:00:00,合成,A,文本,"a,""b""\r\nc",1\r\n'
@@ -102,4 +102,75 @@ test('PCM header only, missing or ambiguous resources and call separation',async
   assert.equal((await run([f]))[0].duration,1)
   assert.deepEqual(await run([f,f]),[])
   assert.deepEqual(await run([]),[])
+})
+
+test('MemoTrace CSV, MemoTrace JSON, WeFlow JSON and generic CSV preserve bilateral structure',async()=>{
+  const memoCsv=[
+    'localId,TalkerId,Type,SubType,IsSender,CreateTime,Status,StrContent,StrTime,Remark,NickName,Sender',
+    '1,wxid_alice,1,0,1,1747702800,2,早安呀,2025-05-20 09:00:00,Alice,Alice,wxid_me',
+    '2,wxid_alice,3,0,0,1747702860,2,,2025-05-20 09:01:00,Alice,Alice,wxid_alice',
+    '3,wxid_alice,34,0,0,1747702920,2,,2025-05-20 09:02:00,Alice,Alice,wxid_alice'
+  ].join('\n')
+  const memoCsvReport=await inspectFile(file(memoCsv))
+  assert.equal(memoCsvReport.format,'memotrace-csv')
+  assert.equal(memoCsvReport.needsReview,false)
+  assert.equal(memoCsvReport.summary.total,3)
+  assert.deepEqual(memoCsvReport.batch.messages.map(m=>m.kind),['text','image','voice'])
+  assert.deepEqual(memoCsvReport.batch.messages.map(m=>m.outgoing),[true,false,false])
+
+  const memoJson=JSON.stringify([
+    {CreateTime:1747702800,StrContent:'晚上吃什么',IsSender:1,Type:1,TalkerId:'wxid_bob',NickName:'Bob'},
+    {CreateTime:1747702900,StrContent:'',IsSender:0,Type:47,TalkerId:'wxid_bob',NickName:'Bob'}
+  ])
+  const memoJsonReport=await inspectFile(file(memoJson))
+  assert.equal(memoJsonReport.format,'memotrace-json')
+  assert.equal(memoJsonReport.needsReview,false)
+  assert.deepEqual(memoJsonReport.batch.messages.map(m=>m.kind),['text','emoji'])
+
+  const weflowJson=JSON.stringify({
+    session:'小夏',
+    count:2,
+    messages:[
+      {isSelf:true,createTime:1747702800,localType:1,content:'在吗',sender:'我'},
+      {isSelf:false,createTime:1747702900,localType:50,content:'通话',sender:'小夏'}
+    ]
+  })
+  const weflowReport=await inspectFile(file(weflowJson))
+  assert.equal(weflowReport.format,'weflow-json')
+  assert.equal(weflowReport.needsReview,false)
+  assert.equal(weflowReport.batch.messages[1].kind,'voip')
+
+  const genericCsv='\uFEFF时间,发送者,类型,内容\n2025-05-20 10:00:00,阿明,文本,https://example.com\n2025-05-20 10:05:00,小夏,图片,\n'
+  const genericReport=await inspectFile(file(genericCsv))
+  assert.equal(genericReport.format,'chat-csv')
+  assert.equal(genericReport.summary.total,2)
+  assert.deepEqual(genericReport.batch.messages.map(m=>m.kind),['text','image'])
+})
+
+test('parseQuickChatText parses merged-forward blocks, placeholders, URLs and alternating fallback',()=>{
+  const parsed=parseQuickChatText([
+    '阿明 2025-05-20 08:15:00',
+    '看这个链接 https://example.com/a:b',
+    '',
+    '小夏 2025-05-20 08:17:00',
+    '[图片]',
+    '[语音]',
+    '[动画表情]',
+    '[语音通话]',
+    '',
+    '阿明: 晚安'
+  ].join('\n'),{meName:'阿明',otherName:'小夏'})
+  assert.equal(parsed.length,6)
+  assert.equal(parsed[0].is_sender,true)
+  assert.equal(parsed[0].kind,'text')
+  assert.equal(parsed[0].text,'看这个链接 https://example.com/a:b')
+  assert.deepEqual(parsed.slice(1,5).map(r=>r.kind),['image','voice','emoji','voip'])
+  assert.equal(parsed[1].is_sender,false)
+  assert.equal(parsed[5].is_sender,true)
+  assert.equal(parsed[5].text,'晚安')
+
+  const freeform=parseQuickChatText('第一句\n第二句',{meName:'A',otherName:'B'})
+  assert.deepEqual(freeform.map(r=>r.is_sender),[true,false])
+  assert.ok(freeform[1].create_time>freeform[0].create_time)
+  assert.throws(()=>parseQuickChatText('   \n  '),/EMPTY_QUICK_TEXT/)
 })

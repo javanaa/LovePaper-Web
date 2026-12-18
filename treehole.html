@@ -1,21 +1,26 @@
 <!doctype html>
 <html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>LovePaper · 树洞</title>
+<title>LovePaper · 匿名树洞</title><meta name="description" content="LovePaper 匿名树洞：无需登录，给 LovePaper 打个分，或留下一句安静的话给后来的人。"><meta property="og:title" content="LovePaper · 匿名树洞"><meta property="og:description" content="无需登录，也不用报姓名。给 LovePaper 打个分，或者留一句话给后来的人。">
 <link rel="stylesheet" href="./style.css">
 <link rel="stylesheet" href="./treehole.css">
 <body><main class="thMain">
-<header>
+<header class="siteBar">
 <a class="thBrandLink" href="./index.html" aria-label="返回 LovePaper 首页"><b>Love<i>Paper</i></b></a>
-<div class="headerMeta"><span class="thBadge">树洞</span><a class="headerLink thHeaderLink" href="./index.html">← 回到 LovePaper</a></div>
+<nav class="topNav" aria-label="页面导航"><a href="./index.html#showcase">出片预览</a><a href="./index.html#formatsLedger">支持格式</a><a href="./index.html#guideSection">上手指南</a><a href="./index.html#aboutPaper">关于理念</a><a href="./treehole.html" aria-current="page">匿名树洞</a></nav>
+<a class="headerCta thBackCta" href="./index.html">回到纪念馆</a>
 </header>
 
+<section class="thHero" aria-labelledby="thPageTitle">
+<p class="heroKicker">匿名树洞 · 无需登录 · 先发后审</p>
+<h1 id="thPageTitle">把心里的话，<br>安静放进纸页里。</h1>
 <p class="thIntro">这里没有登录，也不用报姓名。给 LovePaper 打个分，或者留一句话给后来的人。</p>
+</section>
 
 <section class="thCard thRateCard" aria-labelledby="thRateTitle">
 <h2 id="thRateTitle">给 LovePaper 打个分</h2>
 <div class="thRateRow">
 <p class="thScoreLine"><output id="thAvg" class="thAvg" aria-live="polite">—</output><span class="thAvgUnit">/ 5</span></p>
-<div>
+<div class="thRatePicker">
 <div id="thStars" class="thStars" role="group" aria-label="选择 1 到 5 星评分"></div>
 <p id="thRateMeta" class="note">还没有人评分，来点第一颗星吧。</p>
 </div>
@@ -56,8 +61,9 @@
 </section>
 
 <footer class="thFooter">
-<p>每一条留言都会经过人工巡查；请友善发言，不要泄露自己或他人的隐私。</p>
-<p><a class="headerLink thFooterLink" href="./index.html">← 回到 LovePaper · 聊天档案</a></p>
+<p class="footerQuote">Every Message Tells a Story.</p>
+<p class="thFooterNote">每一条留言都会经过人工巡查；请友善发言，不要泄露自己或他人的隐私。</p>
+<p><a class="textAction thFooterLink" href="./index.html">← 回到 LovePaper · 聊天档案</a></p>
 </footer>
 </main>
 <script type="module" src="./src/treehole.js"></script></body></html>

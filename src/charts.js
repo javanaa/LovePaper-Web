@@ -2,6 +2,7 @@ import {download} from './draft.js'
 import {colorsForGraph,tint} from './graphs.js'
 import {rhythmSVG,paint} from './rhythm-view.js'
 import {cloud} from './discover.js'
+import {EXPORT_FONT_STACKS} from './wrapped-core.js'
 const $=s=>document.querySelector(s)
 const titles={calendar:'日历热力图',months:'年度日历',hours:'小时分布',callHours:'通话时段',bars:'每日消息量',contrast:'用词差异',trackMonths:'月度表达',cloud:'词云',rhythmChart:'节奏'}
 const ns='http://www.w3.org/2000/svg'
@@ -23,7 +24,7 @@ export function artwork(id){
   }
   if(!root.children.length) return ''
   const [a,b]=colorsForGraph()
-  const s=node('svg',{'font-family':'Microsoft YaHei,sans-serif'})
+  const s=node('svg',{'font-family':EXPORT_FONT_STACKS.editorial.body})
   const rect=(x,y,width,height,fill)=>s.append(node('rect',{x,y,width,height,fill,rx:2}))
   const label=(x,y,text,size=15,fill='#233c38',anchor='start')=>s.append(node('text',{x,y,'font-size':size,fill,'text-anchor':anchor},text))
   const children=[...root.children]
@@ -133,15 +134,22 @@ export function setupCharts(dates,range){
     target.before(row,frame)
     frame.append(target)
     const date=document.createElement('small')
-    row.append(date)
-    const btn=(text,title,fn)=>{
+    const controlsWrap=document.createElement('div')
+    controlsWrap.className='chartToolClusters'
+    const zoomGroup=document.createElement('div')
+    zoomGroup.className='chartToolGroup'
+    const rangeGroup=document.createElement('div')
+    rangeGroup.className='chartToolGroup'
+    controlsWrap.append(zoomGroup,rangeGroup)
+    row.append(date,controlsWrap)
+    const btn=(text,title,fn,group=rangeGroup)=>{
       const b=document.createElement('button')
       b.type='button'
       b.textContent=text
       b.title=title
       b.setAttribute('aria-label',titles[id]+' · '+title)
       b.onclick=fn
-      row.append(b)
+      group.append(b)
       return b
     }
     let z=1,drag,suppress=false
@@ -155,9 +163,9 @@ export function setupCharts(dates,range){
       frame.scrollTo(left,top)
       reset.textContent=Math.round(z*100)+'%'
     }
-    btn('−','缩小',()=>zoom(z/1.25))
-    const reset=btn('100%','重置画面',()=>{zoom(1);target.scrollTo(0,0);frame.scrollTo(0,0)})
-    btn('＋','放大',()=>zoom(z*1.25))
+    btn('−','缩小',()=>zoom(z/1.25),zoomGroup)
+    const reset=btn('100%','重置画面',()=>{zoom(1);target.scrollTo(0,0);frame.scrollTo(0,0)},zoomGroup)
+    btn('＋','放大',()=>zoom(z*1.25),zoomGroup)
     function shift(factor,move){
       const days=dates()
       if(!days.length) return
@@ -174,13 +182,18 @@ export function setupCharts(dates,range){
     btn('延长','时间范围加倍',()=>shift(2,0))
     btn('→','下个时段',()=>shift(1,1))
     btn('全部','全部日期',()=>$('#reset').click())
-    if(!['rhythmChart','cloud'].includes(id)) for(const ext of ['SVG','PNG']) btn(ext,'导出完整 '+ext,async()=>{
-      try{
-        const content=artwork(id)
-        if(!content){date.textContent='暂无图表数据';return}
-        download(ext==='PNG'?await renderPNG(content):new Blob([content],{type:'image/svg+xml'}),'LovePaper-'+titles[id]+'.'+ext.toLowerCase())
-      }catch{date.textContent='导出失败，请尝试 SVG'}
-    })
+    if(!['rhythmChart','cloud'].includes(id)){
+      const exportGroup=document.createElement('div')
+      exportGroup.className='chartToolGroup'
+      controlsWrap.append(exportGroup)
+      for(const ext of ['SVG','PNG']) btn(ext,'导出完整 '+ext,async()=>{
+        try{
+          const content=artwork(id)
+          if(!content){date.textContent='暂无图表数据';return}
+          download(ext==='PNG'?await renderPNG(content):new Blob([content],{type:'image/svg+xml'}),'LovePaper-'+titles[id]+'.'+ext.toLowerCase())
+        }catch{date.textContent='导出失败，请尝试 SVG'}
+      },exportGroup)
+    }
     frame.onwheel=e=>{
       if(!e.ctrlKey) return
       e.preventDefault()
@@ -224,7 +237,5 @@ export function applyColors(){
 }
 export function resetCharts(){
   for(const {reset} of controls)reset.click()
-  $('#primary').value='#356a90'
-  $('#secondary').value='#b84969'
   applyColors()
 }

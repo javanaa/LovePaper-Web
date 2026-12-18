@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {parse} from '../src/import.js'
 import {analyze} from '../src/analyze.js'
 import {json,jsonl} from './synthetic.js'
+import {stepSpring,SPRING_PRESETS,moveGroupOrder} from '../src/spring.js'
 
 const batch = parse(json,'moect-json')
 test('synthetic JSON and BOM CRLF JSONL agree', () => {
@@ -489,11 +490,16 @@ test('static builder produces self-contained subpath-safe dist bundle',async()=>
     const res=buildStatic({outDir:tmp})
     assert.ok(res.files.includes('.nojekyll'))
     assert.ok(res.files.includes('index.html'))
+    assert.ok(res.files.includes('treehole.html'))
+    assert.ok(res.files.includes('treehole.css'))
     assert.ok(res.files.includes('style.css'))
     assert.ok(res.files.includes('src/page.js'))
+    assert.ok(res.files.includes('src/treehole.js'))
+    assert.ok(res.files.includes('assets/aistudio/WYF_original_vector_4x_a62ea42e.png'))
     assert.ok(res.files.includes('node_modules/fflate/esm/browser.js'))
     const html=readFileSync(join(tmp,'index.html'),'utf8')
-    assert.match(html, /href="\.\/style\.css(?:\?[^"#]+)?"/)
+    assert.match(html,/href="\.\/style\.css(?:\?[^"\s]+)?"/)
+    assert.ok(html.includes('href="./treehole.html"'))
     assert.ok(html.includes('src="./src/page.js"'))
     assert.equal(html.match(/name="lovepaper-mode"/g)?.length,1)
     assert.ok(!html.includes('href="/style.css"'))
@@ -525,4 +531,195 @@ test('offline CLI archive analyzer computes sanitized report and annual poster S
   assert.ok(report.annual)
   assert.ok(posterSVG.startsWith('<svg '))
   assert.ok(posterSVG.includes('测试年度标题'))
+})
+
+test('personalization & wrapped themes: side labels, midnight contrast adaptation, canvas widths, and draft validation',async()=>{
+  const {normalizeSideLabels,resolveWrappedTheme,longPosterWidths}=await import('../src/wrapped-core.js')
+  const {computeAnnualStats,buildAnnualPosterSVG}=await import('../src/annual-poster.js')
+  const {distribute}=await import('../src/distribution.js')
+  const {timeline}=await import('../src/habits.js')
+  const {mediaIndex}=await import('../src/audio.js')
+  const {validateDraft}=await import('../src/draft.js')
+
+  assert.deepEqual(normalizeSideLabels(),{me:'我',other:'收到'})
+  assert.deepEqual(normalizeSideLabels({me:'  阿明  ',other:''}),{me:'阿明',other:'收到'})
+  assert.equal(normalizeSideLabels({me:'A'.repeat(24)}).me.length,16)
+
+  const mid=resolveWrappedTheme('midnight')
+  assert.equal(mid.theme.key,'midnight')
+  assert.equal(mid.blue,'#7aa8c7')
+  assert.equal(mid.rose,'#d88598')
+  const cel=resolveWrappedTheme('celadon')
+  assert.equal(cel.theme.key,'celadon')
+  assert.equal(cel.blue,'#356a90')
+  assert.deepEqual(longPosterWidths(1020),[1020,720,540])
+  assert.deepEqual(longPosterWidths(600),[600,540])
+
+  const t1=Date.parse('2025-09-01T21:00:00+08:00')
+  const msgs=[
+    {index:1,at:t1,kind:'text',outgoing:true,author:'id:A',text:'晚安'},
+    {index:2,at:t1+30000,kind:'text',outgoing:false,author:'id:B',text:'晚安'}
+  ]
+  const stats=computeAnnualStats({
+    year:'2025',days:[['2025-09-01',2]],distribution:distribute(msgs),
+    events:timeline(msgs),gap:60,media:mediaIndex(msgs),measured:[]
+  })
+  const customSvg=buildAnnualPosterSVG(stats,{theme:'warm',labels:{me:'阿明',other:'小夏'}})
+  assert.ok(customSvg.includes('阿明'))
+  assert.ok(customSvg.includes('小夏'))
+
+  const baseDraft={
+    version:1,key:'k',theme:'nature',from:'2025-01-01',until:'2025-01-02',
+    headline:'h',dedication:'',reflection:'',gap:'60',expanded:true,
+    parts:[0,1,2].map(id=>({id,visible:true,note:''}))
+  }
+  assert.equal(validateDraft({...baseDraft,meName:'阿明',otherName:'小夏'},'k').meName,'阿明')
+  assert.throws(()=>validateDraft({...baseDraft,meName:'x'.repeat(21)},'k'),/称呼设置无效/)
+})
+
+test('spring-damper solver: under-damped elastic overshoot, convergence, and large-dt stability', () => {
+  // Displacement reorder spring settles smoothly from 48px to 0 with slight elastic overshoot
+  let y=48,vy=0,minY=48,settled=false
+  for(let i=0;i<90;i++){
+    const next=stepSpring(y,vy,0,1/60,SPRING_PRESETS.reorder)
+    y=next.value
+    vy=next.velocity
+    if(y<minY) minY=y
+    if(next.settled){ settled=true; break }
+  }
+  assert.ok(settled,'reorder spring should settle within 1.5s')
+  assert.equal(y,0)
+  assert.ok(minY<0&&minY>-10,'under-damped spring should exhibit subtle overshoot past 0')
+
+  // Release scale spring rebounds from 0.958 upward past 1.0 before resting cleanly at 1.0
+  let s=0.958,vs=0.82,maxS=s,sSettled=false
+  for(let i=0;i<90;i++){
+    const next=stepSpring(s,vs,1,1/60,SPRING_PRESETS.release)
+    s=next.value
+    vs=next.velocity
+    if(s>maxS) maxS=s
+    if(next.settled){ sSettled=true; break }
+  }
+  assert.ok(sSettled,'release spring should settle cleanly')
+  assert.equal(s,1)
+  assert.ok(maxS>1.005&&maxS<1.06,'release spring should exhibit crisp micro-elastic overshoot')
+
+  // Large dt (e.g. tab backgrounded) stays finite and bounded via sub-stepping
+  const big=stepSpring(50,0,0,2.5,SPRING_PRESETS.reorder)
+  assert.ok(Number.isFinite(big.value)&&Number.isFinite(big.velocity))
+})
+
+test('dual desktop/mobile share cards and unified CJK export typography',async()=>{
+  const {EXPORT_FONT_STACKS,buildShareCardSVG}=await import('../src/wrapped-core.js')
+  assert.ok(EXPORT_FONT_STACKS.editorial.display.includes('Noto Serif SC'))
+  assert.ok(EXPORT_FONT_STACKS.editorial.body.includes('PingFang SC'))
+
+  const payload={
+    total:1280,
+    personal:1240,
+    outgoing:620,
+    incoming:620,
+    unknown:false,
+    activeDays:98,
+    streak:21,
+    peak:88,
+    voiceCount:14,
+    callCount:5,
+    hours:Array.from({length:24},(_,h)=>h===22?45:10),
+    period:'2025.01.01 — 2025.12.31',
+    headline:'我们的年度故事 <&>',
+    dedication:'把普通的日子，认真收藏 "2025"',
+    topWords:[{word:'早安',counts:[42,20,22,0]},{word:'晚安',counts:[39,19,20,0]}],
+    topEmojis:[{emoji:'☀️',counts:[18]}]
+  }
+  const mobileSvg=buildShareCardSVG(payload,{mode:'mobile',theme:'warm',labels:{me:'阿明',other:'小夏'},colors:['#2b6456','#b35c6b']})
+  const desktopSvg=buildShareCardSVG(payload,{mode:'desktop',theme:'midnight',labels:{me:'阿明',other:'小夏'},colors:['#356a90','#b84969']})
+
+  assert.ok(mobileSvg.includes('viewBox="0 0 360 640"'))
+  assert.ok(desktopSvg.includes('viewBox="0 0 640 360"'))
+  for(const svg of [mobileSvg,desktopSvg]){
+    assert.ok(!svg.includes('NaN'))
+    assert.ok(!/font-family="[^"]*"[^>\s]/.test(svg),'share card font-family must not contain unescaped double quotes')
+    assert.ok(svg.includes('阿明'))
+    assert.ok(svg.includes('小夏'))
+    assert.ok(svg.includes('我们的年度故事 &lt;&amp;&gt;'))
+    assert.ok(svg.includes('早安 · 晚安'))
+  }
+  assert.ok(desktopSvg.includes('#7aa8c7'),'midnight desktop card should adapt default blue for contrast')
+})
+
+test('project validation supports dual-collage image2 & side/stack modes while rejecting invalid payloads',async()=>{
+  const {validateProject}=await import('../src/project.js')
+  const state={version:1,key:'synthetic',theme:'nature',from:'2026-01-01',until:'2026-01-02',
+    headline:'双拼测试',dedication:'',reflection:'',gap:'60',expanded:true,
+    parts:[0,1,2].map(id=>({id,visible:true,note:''}))}
+  const validImg={src:'data:image/jpeg;base64,/9j/4AAQ',width:80,height:60}
+  const validCollage={format:1,state,cards:[{title:'双拼',caption:'',image:validImg,image2:validImg,collage:'stack'}],audio:null}
+  const parsed=validateProject(validCollage,'synthetic')
+  assert.equal(parsed.cards[0].collage,'stack')
+  assert.deepEqual(parsed.cards[0].image2,validImg)
+
+  assert.throws(()=>validateProject({format:1,state,cards:[{title:'无主图',caption:'',image2:validImg}],audio:null},'synthetic'))
+  assert.throws(()=>validateProject({format:1,state,cards:[{title:'错版式',caption:'',image:validImg,image2:validImg,collage:'grid'}],audio:null},'synthetic'))
+  assert.throws(()=>validateProject({format:1,state,cards:[{title:'坏副图',caption:'',image:validImg,image2:{src:'https://bad.example/a.jpg',width:10,height:10}}],audio:null},'synthetic'))
+})
+
+test('moveGroupOrder handles pin-to-top, single-step moves, target index drops, and boundaries immutably', () => {
+  const initial=['main','hours','rhythm','types','album']
+  assert.deepEqual(moveGroupOrder(initial,'album','top'),['album','main','hours','rhythm','types'])
+  assert.deepEqual(moveGroupOrder(initial,'main','top'),initial)
+  assert.deepEqual(moveGroupOrder(initial,'rhythm','up'),['main','rhythm','hours','types','album'])
+  assert.deepEqual(moveGroupOrder(initial,'main','up'),initial)
+  assert.deepEqual(moveGroupOrder(initial,'main','down'),['hours','main','rhythm','types','album'])
+  assert.deepEqual(moveGroupOrder(initial,'album','down'),initial)
+  assert.deepEqual(moveGroupOrder(initial,'types',1),['main','types','hours','rhythm','album'])
+  assert.deepEqual(moveGroupOrder(initial,'main',99),['hours','rhythm','types','album','main'])
+  assert.deepEqual(moveGroupOrder(initial,'missing','top'),initial)
+  assert.deepEqual(initial,['main','hours','rhythm','types','album'])
+})
+
+test('cloud-core: exact parametric heart containment, symmetric lobe placement, and palette-aware backdrops', async () => {
+  const {
+    HEART_VIEWBOX,
+    heartOutlinePoints,
+    heartSvgPath,
+    isBoxInsidePolygon,
+    heartBackdropForPalette,
+    computeWordCloudLayout
+  } = await import('../src/cloud-core.js')
+
+  const outer=heartOutlinePoints(HEART_VIEWBOX.cx,HEART_VIEWBOX.cy,HEART_VIEWBOX.scale)
+  const inner=heartOutlinePoints(HEART_VIEWBOX.cx,HEART_VIEWBOX.cy,HEART_VIEWBOX.scale*HEART_VIEWBOX.inset)
+  assert.equal(outer.length,120)
+  assert.ok(heartSvgPath().startsWith('M '))
+  assert.equal(isBoxInsidePolygon(HEART_VIEWBOX.cx,HEART_VIEWBOX.spiralCenterY,60,30,inner),true)
+  assert.equal(isBoxInsidePolygon(HEART_VIEWBOX.cx,50,40,20,inner),false)
+  assert.equal(isBoxInsidePolygon(HEART_VIEWBOX.cx,455,40,20,inner),false)
+
+  assert.equal(heartBackdropForPalette(0,false).fill,'#fdf1f3')
+  assert.equal(heartBackdropForPalette(1,false).fill,'#eff5f7')
+  assert.equal(heartBackdropForPalette(2,false).fill,'#f3f2ee')
+
+  const sampleWords=Array.from({length:26},(_,i)=>({
+    word:['晚安','吃饭','抱抱','早安','路上','哈哈','今天','好呀','记得','到了','小心','告诉','笑了','我想','起床','太好','奶茶','嗯嗯','喜欢','回家','出门','下雨','散步','周末','太阳','月亮'][i],
+    counts:[100-i*3,i%2===0?60-i:30,i%2===1?60-i:25,0]
+  }))
+
+  const heartLayout=computeWordCloudLayout(sampleWords,{sideIndex:0,heart:true,colors:['#a73c58','#275953']})
+  assert.equal(heartLayout.items.length,26,'all 26 words should fit comfortably inside the heart')
+  for(const item of heartLayout.items){
+    assert.equal(isBoxInsidePolygon(item.x,item.y,item.width,item.height,outer),true,`word "${item.word}" must stay inside outer heart`)
+  }
+  const leftCount=heartLayout.items.filter(it=>it.x<HEART_VIEWBOX.cx-15).length
+  const rightCount=heartLayout.items.filter(it=>it.x>HEART_VIEWBOX.cx+15).length
+  assert.ok(leftCount>=6&&rightCount>=6,`words should balance across left (${leftCount}) and right (${rightCount}) lobes`)
+
+  // Zero bounding-box collisions
+  for(let a=0;a<heartLayout.items.length;a++){
+    for(let b=a+1;b<heartLayout.items.length;b++){
+      const u=heartLayout.items[a],v=heartLayout.items[b]
+      const overlap=2*Math.abs(u.x-v.x)<u.width+v.width&&2*Math.abs(u.y-v.y)<u.height+v.height
+      assert.equal(overlap,false,`words "${u.word}" and "${v.word}" must not overlap`)
+    }
+  }
 })
