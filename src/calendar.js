@@ -1,7 +1,11 @@
 import {yearData} from './insights.js'
 const $=s=>document.querySelector(s)
 const day=86400000
+let calendarAbort
 export function calendar(days,range) {
+  calendarAbort?.abort()
+  calendarAbort=new AbortController()
+  const {signal}=calendarAbort
   annual(days,range)
   const grid=$('#calendar')
   grid.replaceChildren()
@@ -11,6 +15,8 @@ export function calendar(days,range) {
   if(end-start>day*36600) {grid.textContent='日期跨度超过百年，请核对时间戳';return}
   const peak=days.reduce((n,[,v])=>Math.max(n,v),1)
   let anchor
+  document.addEventListener('pointerup',e=>{if(!grid.contains(e.target)) anchor=null},{signal})
+  document.addEventListener('pointercancel',()=>{anchor=null},{signal})
   for(let ms=start;ms<=end;ms+=day) {
     const date=new Date(ms).toISOString().slice(0,10)
     const n=values.get(date)??0
@@ -41,7 +47,9 @@ export function highlight(from,until) {
   highlightYear(from,until)
   for(const tile of $('#calendar').children)
     tile.classList.toggle('dim',tile.dataset.day<from||tile.dataset.day>until)
-  $('#hover').textContent=from+' — '+until
+  const hoverMsg=from+' — '+until
+  $('#hover').textContent=hoverMsg
+  $('#hover').dataset.defaultText=hoverMsg
 }
 $('#zoom').oninput=e=>$('#calendar').style.setProperty('--size',e.target.value+'px')
 
@@ -64,7 +72,9 @@ function annual(days,range){
     box.replaceChildren()
     const {months,total,active,best,peak,peakDay}=yearData(days,year.value)
     $('#yearSummary').textContent=total.toLocaleString('en-US')+' 条　·　活跃 '+active+' 天　·　最长连续 '+best+' 天　·　'+peakDay+' 最多，共 '+peak+' 条'
-    $('#dateProbe').textContent='按周一至周日排列，指向日期查看条数。'
+    const probeMsg='按周一至周日排列，指向日期查看条数。'
+    $('#dateProbe').textContent=probeMsg
+    $('#dateProbe').dataset.defaultText=probeMsg
     months.forEach(({dates,offset},i)=>{
       const month=document.createElement('div')
       const title=document.createElement('button')

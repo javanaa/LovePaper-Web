@@ -2,7 +2,15 @@ import {phrases,phraseWords} from './phrases.js'
 import {colorsForGraph} from './graphs.js'
 import {download} from './draft.js'
 import {renderPNG} from './charts.js'
+import {getSideLabels} from './overview-view.js'
 const $=s=>document.querySelector(s)
+function resolvePhraseLabels(){
+  const raw=getSideLabels()
+  const count=Number(document.documentElement?.dataset?.groupCount||0)
+  const customOther=Boolean($('#labelOther')?.value?.trim())
+  const other=(count>=3&&!customOther)?`其他 ${count-1} 人`:raw.other
+  return {me:raw.me,other}
+}
 const ns='http://www.w3.org/2000/svg'
 const fmt=n=>Number(n||0).toLocaleString('en-US')
 const svgEl=(tag,attrs={},text='')=>{
@@ -57,12 +65,13 @@ function renderSeries(){
     meta.textContent=fmt(item.total)+' 条含词 · 字面 '+fmt(item.occurrences)+' 次'
     const split=document.createElement('div')
     split.className='miniSplit'
+    const {me:meLabel,other:otherLabel}=resolvePhraseLabels()
     const s1=document.createElement('span')
     s1.style.color=blue
-    s1.textContent='我 '+fmt(item.me)
+    s1.textContent=meLabel+' '+fmt(item.me)
     const s2=document.createElement('span')
     s2.style.color=rose
-    s2.textContent='收到 '+fmt(item.partner)
+    s2.textContent=otherLabel+' '+fmt(item.partner)
     split.append(s1,s2)
 
     const svg=svgEl('svg',{viewBox:'0 0 220 92',width:220,height:92,'aria-hidden':'true'})
@@ -138,45 +147,71 @@ export function renderTopics(data){
   if(!data?.textCount){box.hidden=true;return}
   box.hidden=false
   const [blue,rose]=colorsForGraph()
+  const {me:meLabel,other:otherLabel}=resolvePhraseLabels()
+  const sorted=[...data.topics].sort((a,b)=>b.total-a.total)
+  const count=sorted.length
   const head=document.createElement('div')
   head.className='visualHeader'
   const h=document.createElement('h3')
   h.textContent='我们常聊到什么？'
   const sub=document.createElement('small')
-  sub.textContent=$('#from').value+' — '+$('#until').value+' · 6 组预设日常话题'
+  sub.textContent=$('#from').value+' — '+$('#until').value+' · '+count+' 组预设日常话题'
   head.append(h,sub)
   box.append(head)
 
-  const max=Math.max(1,...data.topics.map(t=>t.total))
-  const svg=svgEl('svg',{viewBox:'0 0 840 290',width:840,height:290,'font-family':'Microsoft YaHei,system-ui,sans-serif',role:'img','aria-label':'常聊话题双方构成'})
-  svg.append(svgEl('rect',{width:840,height:290,fill:'#fffdf9',rx:12}))
+  const max=Math.max(1,...sorted.map(t=>t.total))
+  const rowH=32
+  const svgH=62+count*rowH+18
+  const svg=svgEl('svg',{viewBox:`0 0 840 ${svgH}`,width:840,height:svgH,'font-family':'Microsoft YaHei,system-ui,sans-serif',role:'img','aria-label':'常聊话题双方构成'})
+  svg.append(svgEl('rect',{width:840,height:svgH,fill:'#fffdf9',rx:12}))
+  const otherX=Math.max(150,82+Math.min(18,meLabel.length)*13)
   svg.append(svgEl('circle',{cx:48,cy:28,r:5,fill:blue}))
-  svg.append(svgEl('text',{x:60,y:33,'font-size':13,fill:'#334441'},'我'))
-  svg.append(svgEl('circle',{cx:150,cy:28,r:5,fill:rose}))
-  svg.append(svgEl('text',{x:162,y:33,'font-size':13,fill:'#334441'},'收到'))
-  data.topics.forEach((t,idx)=>{
-    const y=58+idx*36
-    svg.append(svgEl('text',{x:36,y:y+15,'font-size':14,fill:'#2c3d39'},t.name))
-    svg.append(svgEl('rect',{x:160,y:y,width:580,height:18,rx:9,fill:'#efede6'}))
-    const wMe=t.me/max*580, wPartner=t.partner/max*580, wUnk=t.unknown/max*580
-    let x=160
-    if(wMe>0){svg.append(svgEl('rect',{x,y,width:wMe,height:18,rx:wPartner||wUnk?0:9,fill:blue}));x+=wMe}
-    if(wPartner>0){svg.append(svgEl('rect',{x,y,width:wPartner,height:18,rx:wMe||wUnk?0:9,fill:rose}));x+=wPartner}
-    if(wUnk>0){svg.append(svgEl('rect',{x,y,width:wUnk,height:18,rx:9,fill:'#8a8f8c'}))}
-    svg.append(svgEl('text',{x:806,y:y+15,'text-anchor':'end','font-size':14,fill:'#4e5855'},fmt(t.total)))
+  svg.append(svgEl('text',{x:60,y:33,'font-size':13,fill:'#334441'},meLabel))
+  svg.append(svgEl('circle',{cx:otherX,cy:28,r:5,fill:rose}))
+  svg.append(svgEl('text',{x:otherX+12,y:33,'font-size':13,fill:'#334441'},otherLabel))
+  sorted.forEach((t,idx)=>{
+    const y=56+idx*rowH
+    const clickable=t.total>0
+    const rowAttrs=clickable
+      ?{class:'topicBarRow',role:'button',tabindex:0,'aria-label':`查看话题「${t.name}」的 ${fmt(t.total)} 条命中原文`}
+      :{class:'topicBarRow is-empty'}
+    const g=svgEl('g',rowAttrs)
+    if(clickable){
+      g.append(svgEl('rect',{class:'topicBarHit',x:24,y:y-6,width:792,height:28,rx:8,fill:'transparent'}))
+      const trigger=()=>handlers?.topicRead?.(t.name)
+      g.addEventListener('click',trigger)
+      g.addEventListener('keydown',e=>{
+        if(e.key==='Enter'||e.key===' '){e.preventDefault();trigger()}
+      })
+    }
+    g.append(svgEl('text',{x:36,y:y+13,'font-size':13.5,fill:clickable?'#2c3d39':'#8a8f8c'},t.name))
+    g.append(svgEl('rect',{x:164,y:y,width:576,height:16,rx:8,fill:'#efede6'}))
+    const wMe=t.me/max*576, wPartner=t.partner/max*576, wUnk=t.unknown/max*576
+    let x=164
+    if(wMe>0){g.append(svgEl('rect',{x,y,width:wMe,height:16,rx:wPartner||wUnk?0:8,fill:blue}));x+=wMe}
+    if(wPartner>0){g.append(svgEl('rect',{x,y,width:wPartner,height:16,rx:wMe||wUnk?0:8,fill:rose}));x+=wPartner}
+    if(wUnk>0){g.append(svgEl('rect',{x,y,width:wUnk,height:16,rx:8,fill:'#8a8f8c'}))}
+    g.append(svgEl('text',{x:806,y:y+13,'text-anchor':'end','font-size':13.5,fill:clickable?'#4e5855':'#9aa09c'},fmt(t.total)))
+    svg.append(g)
   })
   box.append(svg)
   const note=document.createElement('p')
   note.className='note'
-  note.textContent='6 组预设关键词逐字匹配，每条每话题计一次，话题可以重叠。'
+  note.textContent=count+' 组预设关键词逐字匹配，每条每话题计一次，话题可以重叠，已按命中条数降序排列。点击任意有命中的话题条，可在下方展开对应原文与对话气泡。'
+  const serializeClean=()=>{
+    const clone=svg.cloneNode(true)
+    for(const el of clone.querySelectorAll('.topicBarHit')) el.remove()
+    for(const el of clone.querySelectorAll('[role],[tabindex]')){el.removeAttribute('role');el.removeAttribute('tabindex')}
+    return new XMLSerializer().serializeToString(clone)
+  }
   const actions=document.createElement('div')
   actions.className='visualActions'
   const sBtn=document.createElement('button')
   sBtn.type='button';sBtn.className='light';sBtn.textContent='导出 SVG'
-  sBtn.onclick=()=>download(new Blob([new XMLSerializer().serializeToString(svg)],{type:'image/svg+xml'}),'LovePaper-常聊话题.svg')
+  sBtn.onclick=()=>download(new Blob([serializeClean()],{type:'image/svg+xml'}),'LovePaper-常聊话题.svg')
   const pBtn=document.createElement('button')
   pBtn.type='button';pBtn.className='light';pBtn.textContent='导出 PNG'
-  pBtn.onclick=async()=>{try{download(await renderPNG(new XMLSerializer().serializeToString(svg)),'LovePaper-常聊话题.png')}catch{}}
+  pBtn.onclick=async()=>{try{download(await renderPNG(serializeClean()),'LovePaper-常聊话题.png')}catch{}}
   actions.append(sBtn,pBtn)
   box.append(note,actions)
 }
@@ -228,17 +263,23 @@ export function setupTrack(actions){
   field.oninput=()=>{select.value='custom';reset()}
   $('#phraseSide').onchange=reset
   $('#unit').onchange=render
-  $('#trackClear').onclick=()=>{actions.cancel();clearTrack(true)}
+  $('#trackClear').onclick=()=>{actions.cancel(true);clearTrack(true)}
   $('#trackRun').onclick=()=>{
     reset()
     if(!phraseWords(field.value).length){$('#trackStatus').textContent='请先填写有效词语。';return}
     settings={words:field.value,side:Number($('#phraseSide').value)}
-    actions.run(settings,data=>{report=data;seriesReport=data.series??null;render()})
     $('#trackStatus').textContent='正在按月统计…'
+    actions.run(settings,data=>{report=data;seriesReport=data.series??null;render()},()=>{
+      $('#trackStatus').textContent='月度词频统计失败，请重新点击或重新导入文件。'
+    })
   }
-  if($('#topicRun')) $('#topicRun').onclick=()=>actions.topics?.(renderTopics)
-  document.addEventListener('colors-change',()=>{
-    if(topicReport && $('#topicVisual') && !$('#topicVisual').hidden) renderTopics(topicReport)
-    if(seriesReport && $('#trackResult') && !$('#trackResult').hidden) renderSeries()
+  if($('#topicRun')) $('#topicRun').onclick=()=>actions.topics?.(renderTopics,()=>{
+    if($('#trackStatus')) $('#trackStatus').textContent='常聊话题统计失败，请稍后重试。'
   })
+  for(const ev of ['colors-change','labels-change']){
+    document.addEventListener(ev,()=>{
+      if(topicReport && $('#topicVisual') && !$('#topicVisual').hidden) renderTopics(topicReport)
+      if(seriesReport && $('#trackResult') && !$('#trackResult').hidden) renderSeries()
+    })
+  }
 }

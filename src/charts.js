@@ -116,12 +116,89 @@ document.addEventListener('keydown',e=>{if(e.code==='Space'&&e.target===document
 document.addEventListener('keyup',e=>{if(e.code==='Space') space=false})
 window.addEventListener('blur',()=>space=false)
 const controls=[]
+function isSubFiltered(id){
+  if(id==='calendar') return Number($('#zoom')?.value||10)!==10
+  if(id==='months') return ($('#year')?.options?.length||0)>1 && $('#year').selectedIndex>0
+  if(id==='rhythmChart') return ($('#rhythmSide')?.value??'0')!=='0' || Number($('#graphZoom')?.value||100)!==100
+  if(id==='cloud') return ($('#side')?.options?.length||0)>0 && $('#side').value!=='0'
+  if(id==='trackMonths') return ($('#phraseSide')?.value??'0')!=='0'
+  return false
+}
+function resetSubFilter(id,{reRunTrend=true}={}){
+  let changed=false
+  if(id==='calendar'){
+    const z=$('#zoom')
+    if(z && Number(z.value)!==10){z.value='10';z.dispatchEvent(new Event('input'));changed=true}
+    const hover=$('#hover')
+    if(hover && hover.dataset.defaultText){hover.textContent=hover.dataset.defaultText}
+  }else if(id==='months'){
+    const y=$('#year')
+    if(y && y.options.length>1 && y.selectedIndex>0){y.selectedIndex=0;y.onchange?.();changed=true}
+    const probe=$('#dateProbe')
+    if(probe && probe.dataset.defaultText){probe.textContent=probe.dataset.defaultText}
+  }else if(id==='rhythmChart'){
+    const rs=$('#rhythmSide')
+    if(rs && rs.value!=='0'){rs.value='0';rs.dispatchEvent(new Event('change'));changed=true}
+    const gz=$('#graphZoom')
+    if(gz && Number(gz.value)!==100){gz.value='100';gz.dispatchEvent(new Event('input'));changed=true}
+  }else if(id==='cloud'){
+    const side=$('#side')
+    if(side && side.options.length && side.value!=='0'){
+      side.value='0'
+      side.dispatchEvent(new Event('change'))
+      changed=true
+    }
+  }else if(id==='trackMonths'){
+    const ps=$('#phraseSide')
+    if(ps && ps.value!=='0'){
+      ps.value='0'
+      if(reRunTrend && !$('#trackResult')?.hidden && $('#phraseWords')?.value?.trim()){
+        $('#trackRun')?.click()
+      }
+      changed=true
+    }
+  }else if(id==='hours'){
+    const el=$('#clock')
+    if(el?.dataset.defaultText && el.textContent!==el.dataset.defaultText){el.textContent=el.dataset.defaultText;changed=true}
+  }else if(id==='callHours'){
+    const el=$('#callDetail')
+    if(el?.dataset.defaultText && el.textContent!==el.dataset.defaultText){el.textContent=el.dataset.defaultText;changed=true}
+  }else if(id==='bars'){
+    const el=$('#detail')
+    if(el?.dataset.defaultText && el.textContent!==el.dataset.defaultText){el.textContent=el.dataset.defaultText;changed=true}
+  }
+  return changed
+}
+export function syncAllButtons(){
+  const a=$('#from')?.value||'',b=$('#until')?.value||''
+  for(const c of controls){
+    const days=c.dates?.()||[]
+    const isFull=Boolean(days.length && a===days[0][0] && b===days.at(-1)[0])
+    const sub=isSubFiltered(c.id)
+    const zoomed=c.isZoomed?.()||false
+    const resting=isFull && !sub && !zoomed
+    if(c.allBtn){
+      c.allBtn.setAttribute('aria-pressed',String(resting))
+      c.allBtn.title=resting?'当前已显示全部日期与数据':'重置筛选条件并返回全部日期'
+    }
+  }
+}
+export function resetAllViews(){
+  for(const c of controls) c.resetView?.(true)
+  syncAllButtons()
+}
 export function linkedRange(a,b){
-  for(const {date} of controls) date.textContent=a+' — '+b
+  for(const c of controls) c.date.textContent=a+' — '+b
   if($('#year').value&&a.slice(0,4)===b.slice(0,4)&&$('#year').value!==a.slice(0,4)&&
     [...$('#year').options].some(o=>o.value===a.slice(0,4))){
     $('#year').value=a.slice(0,4)
     $('#year').onchange()
+  }
+  syncAllButtons()
+}
+if(typeof document!=='undefined'){
+  for(const [sel,ev] of [['#zoom','input'],['#graphZoom','input'],['#rhythmSide','change'],['#side','change'],['#phraseSide','change'],['#year','change']]){
+    document.addEventListener(ev,e=>{if(e.target?.matches?.(sel)) syncAllButtons()})
   }
 }
 export function setupCharts(dates,range){
@@ -155,16 +232,19 @@ export function setupCharts(dates,range){
     let z=1,drag,suppress=false
     const zoom=(v,x=frame.clientWidth/2,y=frame.clientHeight/2)=>{
       const old=z
-      z=Math.min(4,Math.max(1,v))
+      const next=Math.min(4,Math.max(1,v))
+      if(next===old && (next===1?(!target.style.zoom || target.style.zoom==='1'):true)) return
+      z=next
       const left=(frame.scrollLeft+x)*z/old-x,top=(frame.scrollTop+y)*z/old-y
       target.style.zoom=z
       target.style.width='100%'
       target.style.minWidth=z===1?'':frame.clientWidth+'px'
       frame.scrollTo(left,top)
       reset.textContent=Math.round(z*100)+'%'
+      syncAllButtons()
     }
     btn('−','缩小',()=>zoom(z/1.25),zoomGroup)
-    const reset=btn('100%','重置画面',()=>{zoom(1);target.scrollTo(0,0);frame.scrollTo(0,0)},zoomGroup)
+    const reset=btn('100%','重置画面',()=>{zoom(1);target.scrollTo(0,0);frame.scrollTo(0,0);syncAllButtons()},zoomGroup)
     btn('＋','放大',()=>zoom(z*1.25),zoomGroup)
     function shift(factor,move){
       const days=dates()
@@ -181,7 +261,33 @@ export function setupCharts(dates,range){
     btn('缩短','时间范围减半',()=>shift(.5,0))
     btn('延长','时间范围加倍',()=>shift(2,0))
     btn('→','下个时段',()=>shift(1,1))
-    btn('全部','全部日期',()=>$('#reset').click())
+    let hintTimer=null
+    const flashHint=msg=>{
+      const baseText=$('#from').value+' — '+$('#until').value
+      date.textContent=msg
+      clearTimeout(hintTimer)
+      hintTimer=setTimeout(()=>{if(date.textContent===msg) date.textContent=baseText},1600)
+    }
+    const allBtn=btn('全部','全部日期',()=>{
+      const wasZoomed=z>1||frame.scrollLeft>0||frame.scrollTop>0||target.scrollLeft>0||target.scrollTop>0
+      zoom(1);target.scrollTo(0,0);frame.scrollTo(0,0)
+      const days=dates()
+      if(!days.length){resetSubFilter(id,{reRunTrend:false});syncAllButtons();return}
+      const isFull=$('#from').value===days[0][0] && $('#until').value===days.at(-1)[0]
+      if(isFull){
+        const didSub=resetSubFilter(id,{reRunTrend:true})
+        syncAllButtons()
+        flashHint(didSub||wasZoomed?'已重置筛选 · 视图已归位':'当前已显示全部日期与数据')
+        return
+      }
+      resetSubFilter(id,{reRunTrend:false})
+      for(const c of controls) c.resetView?.(true)
+      range(days[0][0],days.at(-1)[0])
+      syncAllButtons()
+      flashHint('已重置筛选 · 显示全部日期')
+    })
+    allBtn.dataset.all='1'
+    allBtn.setAttribute('aria-pressed','true')
     if(!['rhythmChart','cloud'].includes(id)){
       const exportGroup=document.createElement('div')
       exportGroup.className='chartToolGroup'
@@ -219,9 +325,22 @@ export function setupCharts(dates,range){
       if(suppress||drag&&['calendar','bars'].includes(id))e.stopPropagation()
       drag=null
     },true)
-    frame.onpointercancel=()=>drag=null
+    frame.onpointercancel=()=>{drag=null;suppress=false}
     frame.addEventListener('click',e=>{if(suppress&&e.detail){e.stopPropagation();e.preventDefault()}suppress=false},true)
-    controls.push({date,reset})
+    const resetView=(quiet=false)=>{
+      if(z!==1){
+        z=1
+        target.style.zoom=1
+        target.style.width='100%'
+        target.style.minWidth=''
+        reset.textContent='100%'
+      }
+      if(target.scrollLeft||target.scrollTop) target.scrollTo(0,0)
+      if(frame.scrollLeft||frame.scrollTop) frame.scrollTo(0,0)
+      if(!quiet) syncAllButtons()
+    }
+    const isZoomed=()=>z>1||frame.scrollLeft>0||frame.scrollTop>0
+    controls.push({id,date,reset,resetView,isZoomed,allBtn,dates})
   }
 }
 export function applyColors(){
@@ -236,6 +355,7 @@ export function applyColors(){
   document.dispatchEvent(new Event('colors-change'))
 }
 export function resetCharts(){
-  for(const {reset} of controls)reset.click()
+  for(const {resetView} of controls) resetView(true)
+  syncAllButtons()
   applyColors()
 }

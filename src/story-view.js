@@ -1,7 +1,7 @@
 import {storyButton,insertStories} from './album.js'
 import {evaluateDecisions,formatScoreMeta} from './decision-view.js'
 const $=s=>document.querySelector(s)
-let all=[],limit,openEvidence,scores=new Map()
+let all=[],limit,openEvidence,scores=new Map(),runGen=0
 function add(parent,tag,text){
   const el=document.createElement(tag)
   el.textContent=text
@@ -9,11 +9,13 @@ function add(parent,tag,text){
   return el
 }
 export function clearStories(full=false){
+  runGen++
   all=[]
   scores.clear()
   $('#storyResults').hidden=true
   $('#storyCards').replaceChildren()
   $('#storyGroup').replaceChildren()
+  $('#storyStatus').dataset.busy=''
   $('#storyStatus').textContent=''
   if(full){
     $('#storyTerms').value=''
@@ -23,6 +25,7 @@ export function clearStories(full=false){
 }
 export function cancelPending(){
   if(!all.length && $('#storyStatus').dataset.busy==='yes'){
+    runGen++
     $('#storyStatus').dataset.busy=''
     $('#storyStatus').textContent=''
   }
@@ -64,7 +67,11 @@ export function setupStories({run,evidence,cancel}){
   openEvidence=evidence
   $('#storyRun').onclick=()=>{
     clearStories()
+    const gen=++runGen
+    $('#storyStatus').dataset.busy='yes'
+    $('#storyStatus').textContent='正在本机核对记录…'
     run({terms:$('#storyTerms').value,topics:$('#mineTopics').checked,gap:Number($('#gap').value)},data=>{
+      if(gen!==runGen) return
       $('#storyStatus').dataset.busy=''
       all=data
       $('#storyCompose').hidden=!highlights().length
@@ -74,9 +81,11 @@ export function setupStories({run,evidence,cancel}){
       group.add(new Option('全部发现',''))
       for(const name of new Set(data.map(s=>s.group))) group.add(new Option(name,name))
       render()
+    },()=>{
+      if(gen!==runGen) return
+      $('#storyStatus').dataset.busy=''
+      $('#storyStatus').textContent='小发现检索失败，请重新点击或重新导入文件。'
     })
-    $('#storyStatus').dataset.busy='yes'
-    $('#storyStatus').textContent='正在本机核对记录…'
   }
   const highlights=()=>{
     const items=all.filter(s=>['日历','对话'].includes(s.group))

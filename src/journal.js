@@ -6,8 +6,10 @@ import {audioState,validateAudio,restoreAudio} from './media-view.js'
 import {appendAlbum,clearAlbum,albumState,replaceAlbum} from './album.js'
 import {fingerprint,validateDraft,download} from './draft.js'
 import {makeWord} from './word.js'
-import {getSideLabels} from './overview-view.js'
+import {getSideLabels,getBadgeState} from './overview-view.js'
+import {renderBadgeGlyphSVG} from './badges-core.js'
 import {stepSpring,SPRING_PRESETS,moveGroupOrder} from './spring.js'
+import {normalizeStudioStyle,clampPageIndex,describeSheetLabel} from './journal-core.js'
 const $=q=>document.querySelector(q)
 const fmt=n=>n.toLocaleString('en-US')
 function add(parent,tag,text,cls=''){
@@ -26,7 +28,7 @@ export function setSource(file,dates=[]){
 }
 const getKey=()=>keyPromise??=fingerprint(source)
 const original=['时间分布','峰值日期','通话与语音']
-const pageNames={main:'标题与正文',hours:'交流节奏',rhythm:'星期与小时',types:'消息形式',album:'故事与相册'}
+const pageNames={main:'标题与正文',hours:'交流节奏',rhythm:'星期与小时',types:'消息形式',badges:'互动印记',album:'故事与相册'}
 const expandedGroups=new Set()
 function makeActionSpan(cls,text,label,handler){
   const el=document.createElement('span')
@@ -80,6 +82,100 @@ function pinTopSvg(){
   svg.append(path)
   return svg
 }
+let activePageIndex=0,singlePageMode=false
+function syncJournalPager(){
+  const book=$('#journal')
+  const pager=$('#journalPager')
+  if(!book||!pager) return
+  const sheets=[...book.children]
+  const total=sheets.length
+  pager.hidden=!total
+  if(!total) return
+  activePageIndex=clampPageIndex(activePageIndex,total)
+  sheets.forEach((sheet,idx)=>sheet.classList.toggle('is-active-page',idx===activePageIndex))
+  const select=$('#journalPageSelect')
+  const strip=$('#journalPageStrip')
+  const totalEl=$('#journalPageTotal')
+  const prev=$('#journalPrevPage')
+  const next=$('#journalNextPage')
+  if(totalEl) totalEl.textContent='/ '+String(total).padStart(2,'0')+' 页'
+  if(select){
+    select.replaceChildren()
+    sheets.forEach((sheet,idx)=>{
+      const label=describeSheetLabel({
+        group:sheet.dataset.group||'',
+        isStory:sheet.classList.contains('storyPage'),
+        isMemory:sheet.classList.contains('memoryPage'),
+        title:sheet.querySelector('h1')?.textContent||''
+      },idx)
+      select.add(new Option(label,String(idx)))
+    })
+    select.value=String(activePageIndex)
+  }
+  if(strip){
+    strip.replaceChildren()
+    sheets.forEach((sheet,idx)=>{
+      const btn=document.createElement('button')
+      btn.type='button'
+      btn.className='journalPageChip'
+      btn.textContent=String(idx+1).padStart(2,'0')
+      const desc=describeSheetLabel({
+        group:sheet.dataset.group||'',
+        isStory:sheet.classList.contains('storyPage'),
+        isMemory:sheet.classList.contains('memoryPage'),
+        title:sheet.querySelector('h1')?.textContent||''
+      },idx)
+      btn.title=desc
+      btn.setAttribute('aria-label','跳至第 '+desc)
+      if(idx===activePageIndex) btn.setAttribute('aria-current','page')
+      btn.onclick=()=>jumpToJournalPage(idx)
+      strip.append(btn)
+    })
+  }
+  if(prev) prev.disabled=activePageIndex<=0
+  if(next) next.disabled=activePageIndex>=total-1
+}
+function jumpToJournalPage(index,{pulse=true,scroll=true}={}){
+  const paper=$('#journal')
+  const frame=$('#paperFrame')
+  if(!paper||!frame) return
+  const sheets=[...paper.children]
+  if(!sheets.length) return
+  activePageIndex=clampPageIndex(index,sheets.length)
+  syncJournalPager()
+  const target=sheets[activePageIndex]
+  if(singlePageMode) fit()
+  if(scroll){
+    const reduce=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches
+    if(singlePageMode){
+      const top=Math.max(0,frame.getBoundingClientRect().top+window.scrollY-20)
+      window.scrollTo({top,behavior:reduce?'auto':'smooth'})
+    }else{
+      const zoom=Math.min(1,frame.clientWidth/(paper.offsetWidth||1))
+      const frameTop=frame.getBoundingClientRect().top+window.scrollY
+      const padTop=parseFloat(getComputedStyle(frame).paddingTop)||0
+      const destY=Math.max(0,frameTop+padTop+target.offsetTop*zoom-16)
+      window.scrollTo({top:destY,behavior:reduce?'auto':'smooth'})
+    }
+  }
+  if(pulse){
+    target.classList.remove('is-located')
+    void target.offsetWidth
+    target.classList.add('is-located')
+    setTimeout(()=>target.classList.remove('is-located'),1400)
+  }
+}
+function setViewMode(single){
+  singlePageMode=Boolean(single)
+  const paper=$('#journal')
+  const btn=$('#journalViewMode')
+  if(paper) paper.dataset.view=singlePageMode?'single':'flow'
+  if(btn){
+    btn.setAttribute('aria-pressed',String(singlePageMode))
+    btn.textContent=singlePageMode?'连续浏览':'单页聚焦'
+  }
+  fit()
+}
 function locatePreview(selector,emptyHint){
   if($('#studio').hidden)return
   const paper=$('#journal')
@@ -88,6 +184,13 @@ function locatePreview(selector,emptyHint){
   if(!target){
     $('#fit').textContent=emptyHint
     return
+  }
+  const sheet=target.closest('.sheet')
+  const sheetIdx=sheet?[...paper.children].indexOf(sheet):-1
+  if(sheetIdx>=0){
+    activePageIndex=sheetIdx
+    syncJournalPager()
+    if(singlePageMode) fit()
   }
   const zoom=Math.min(1,frame.clientWidth/(paper.offsetWidth||1))
   let top=0,el=target
@@ -110,6 +213,7 @@ const pageMissingHints={
   hours:'请先勾选下方「交流节奏页」，再点击定位查看。',
   rhythm:'请先勾选「增加一页 · 一周里的每个小时」，再点击定位查看。',
   types:'请先勾选「增加一页 · 消息的不同形式」，再点击定位查看。',
+  badges:'请先勾选「增加一页 · 互动印记墙」，再点击定位查看。',
   album:'当前还没有加入故事、照片或聊天摘录页。'
 }
 function buildGroupDetails(key){
@@ -194,6 +298,25 @@ function buildGroupDetails(key){
     wrap._sync=()=>{
       chk.checked=$('#withTypes')?.checked??false
       meta.textContent=chk.checked?'已随选区统计消息构成':'勾选后附加到纪念刊'
+    }
+  }else if(key==='badges'){
+    const toggle=document.createElement('label')
+    toggle.className='pageOrderInlineCheck'
+    const chk=document.createElement('input')
+    chk.type='checkbox'
+    chk.checked=$('#withBadges')?.checked??false
+    chk.onchange=()=>{
+      if($('#withBadges')) $('#withBadges').checked=chk.checked
+      refresh()
+    }
+    toggle.append(chk,'包含「互动印记墙」页')
+    wrap.append(toggle,meta)
+    wrap._sync=()=>{
+      chk.checked=$('#withBadges')?.checked??false
+      const {unlocked,allBadges}=getBadgeState()
+      meta.textContent=chk.checked
+        ?(allBadges.length?`已精选 ${Math.min(12,unlocked.length)} / ${unlocked.length} 枚已点亮印记`:'暂无印记数据')
+        :'勾选后附加到纪念刊'
     }
   }else{
     const jump=makeActionSpan('pageOrderJump','管理纪念页 ↓','跳转到照片与摘录管理',()=>{
@@ -695,16 +818,30 @@ $('#defaultColors').onclick=()=>{
   applyColors()
   refresh()
 }
+let dirty=false,refreshTimer=null
 function refresh(){
-  if(snapshot) journal(...snapshot)
+  clearTimeout(refreshTimer)
+  refreshTimer=null
+  if(!snapshot) return
+  if($('#studio')?.hidden){dirty=true;return}
+  journal(...snapshot)
+}
+function scheduleRefresh(){
+  if(!snapshot) return
+  if($('#studio')?.hidden){dirty=true;return}
+  clearTimeout(refreshTimer)
+  refreshTimer=setTimeout(()=>{refreshTimer=null;if(snapshot && !$('#studio')?.hidden) journal(...snapshot)},120)
 }
 function fit(){
   if($('#studio').hidden) return
   const paper=$('#journal')
+  const wasSingle=singlePageMode
+  if(wasSingle) paper.dataset.measuring='1'
   const zoom=Math.min(1,$('#paperFrame').clientWidth/paper.offsetWidth)
   paper.style.transform='scale('+zoom+')'
-  $('#paperFrame').style.height=Math.ceil(paper.offsetHeight*zoom)+'px'
   const overflow=[...paper.children].some(p=>p.scrollHeight>p.clientHeight+1 || p.scrollWidth>p.clientWidth+1)
+  if(wasSingle) delete paper.dataset.measuring
+  $('#paperFrame').style.height=Math.ceil(paper.offsetHeight*zoom)+'px'
   $('#docx').disabled=overflow
   $('#reflection').disabled=!$('#expanded').checked
   $('#fit').textContent=overflow?'有页面超出纸张，请缩短文字或隐藏章节。':'A4 · '+paper.children.length+' 页 · 含 '+included.quotes+' 条原文、'+included.photos+' 张照片、'+included.stories+' 个故事'
@@ -719,21 +856,31 @@ export function clearJournal(){
   clearProject()
   clearAlbum()
   snapshot=null
+  dirty=false
+  clearTimeout(refreshTimer)
+  refreshTimer=null
   setSource(null)
   $('#draftStatus').textContent=''
   $('#reflection').value=''
   $('#expanded').checked=true
   $('#withRhythm').checked=false
   $('#withTypes').checked=false
+  if($('#withBadges')) $('#withBadges').checked=false
   $('#journal').replaceChildren()
   $('#headline').value='有消息的那些天'
   $('#dedication').value=''
   $('#theme').value='nature'
   $('#font').value=$('#accent').value='auto'
   $('#size').value='11'
+  if($('#coverStyle')) $('#coverStyle').value='classic'
+  if($('#photoFrameStyle')) $('#photoFrameStyle').value='clean'
+  if($('#quoteDensity')) $('#quoteDensity').value='editorial'
   $('#columns').value='1'
   $('#inset').value='18'
   $('#splitWidth').value='50'
+  activePageIndex=0
+  setViewMode(false)
+  syncJournalPager()
   expandedGroups.clear()
   orderPages()
   controls()
@@ -741,15 +888,26 @@ export function clearJournal(){
 export function journal(rows,system,demo,restricted,hours) {
   $('#splitLabel').textContent=$('#splitWidth').value+'% / '+(100-Number($('#splitWidth').value))+'%'
   snapshot=[rows,system,demo,restricted,hours]
+  $('#print').disabled=!rows.length
+  if(!rows.length){dirty=false;$('#journal').replaceChildren();syncJournalPager();return}
+  if($('#studio')?.hidden){dirty=true;return}
+  dirty=false
   const book=$('#journal')
   book.replaceChildren()
-  $('#print').disabled=!rows.length
-  if(!rows.length) return
   const from=$('#from').value,until=$('#until').value
   const span=1+(Date.parse(until)-Date.parse(from))/86400000
   const total=rows.reduce((n,[,v])=>n+v,0)
   const [date,max]=rows.reduce((best,r)=>r[1]>best[1]?r:best)
   for(const k of ['theme','font','size','accent']) book.dataset[k]=$('#'+k).value
+  const studioStyle=normalizeStudioStyle({
+    coverStyle:$('#coverStyle')?.value,
+    photoFrameStyle:$('#photoFrameStyle')?.value,
+    quoteDensity:$('#quoteDensity')?.value
+  })
+  book.dataset.cover=studioStyle.coverStyle
+  book.dataset.frame=studioStyle.photoFrameStyle
+  book.dataset.quoteDensity=studioStyle.quoteDensity
+  book.dataset.view=singlePageMode?'single':'flow'
   const page=add(book,'div','','sheet')
   page.dataset.group='main'
   const top=add(page,'div','','mast')
@@ -830,26 +988,67 @@ export function journal(rows,system,demo,restricted,hours) {
     add(second,'footer','LovePaper     /     Every Message Tells a Story.')
   }
   rhythmPage(book,top)
+  appendBadgesPage(book,top)
   included=appendAlbum(book,top)
   paginate(book)
   syncPageOrderDetails()
+  syncJournalPager()
   fit()
+}
+function appendBadgesPage(book,top){
+  if(!$('#withBadges')?.checked) return
+  const {allBadges,unlocked,isGroup,from,until}=getBadgeState()
+  if(!allBadges.length) return
+  const page=add(book,'div','','sheet badgesPage')
+  page.dataset.group='badges'
+  const mast=top.cloneNode(true)
+  mast.lastChild.textContent=mast.lastChild.textContent.replace(/\s*\/\s*01$/,'')+'  /  '+String(book.children.length+1).padStart(2,'0')
+  page.append(mast)
+  if(from && until) add(page,'p',from+'     /     '+until,'period')
+  add(page,'h1',isGroup?'群聊互动印记墙':'双人互动印记墙')
+  const curated=unlocked.slice(0,12)
+  add(page,'p',unlocked.length
+    ?`在选区记录里，共点亮 ${unlocked.length} / ${allBadges.length} 枚互动印记。以下精选 ${curated.length} 枚收录成册，作为这段对话的轻巧纪念。`
+    :`当前选区暂未点亮互动印记（共 ${allBadges.length} 枚图鉴）。可放宽日期范围后再次生成。`,'lead')
+  if(curated.length){
+    const grid=add(page,'div','','journalBadgeGrid')
+    const colorMap={blue:'#356a90',rose:'#a74662',ink:'#2d4540'}
+    for(const aw of curated){
+      const card=add(grid,'div','','journalBadgeCard')
+      const emb=add(card,'div','','journalBadgeEmblem')
+      emb.append(renderBadgeGlyphSVG(aw.glyph,colorMap[aw.color]||'#2d4540',40))
+      const text=add(card,'div','','journalBadgeText')
+      add(text,'span',aw.kicker,'journalBadgeKicker')
+      add(text,'h3',aw.displayTitle)
+      add(text,'p',aw.metric,'caption')
+    }
+  }
+  add(page,'footer','每枚印记均基于本地统计自动判定，仅作交流习惯留念。\nLovePaper     /     Every Message Tells a Story.')
 }
 document.addEventListener('album-change',refresh)
 document.addEventListener('labels-change',refresh)
-for(const id of ['splitWidth','columns','inset','font','accent','size','theme','headline','dedication','expanded','reflection','withRhythm','withTypes']) $('#'+id).oninput=refresh
+for(const id of ['splitWidth','columns','inset','font','accent','size','theme','coverStyle','photoFrameStyle','quoteDensity','expanded','withRhythm','withTypes','withBadges']) $('#'+id)?.addEventListener('input',refresh)
+for(const id of ['headline','dedication','reflection']){
+  $('#'+id)?.addEventListener('input',scheduleRefresh)
+  $('#'+id)?.addEventListener('change',refresh)
+}
+$('#journalPrevPage')?.addEventListener('click',()=>jumpToJournalPage(activePageIndex-1))
+$('#journalNextPage')?.addEventListener('click',()=>jumpToJournalPage(activePageIndex+1))
+$('#journalPageSelect')?.addEventListener('change',e=>jumpToJournalPage(Number(e.target.value)))
+$('#journalViewMode')?.addEventListener('click',()=>setViewMode(!singlePageMode))
 $('#print').onclick=()=>{
   $('main').hidden=true
   $('#studio').hidden=false
   window.scrollTo(0,0)
-  refresh()
+  if(dirty || !$('#journal').childElementCount) refresh()
+  else fit()
 }
 $('#back').onclick=()=>{closeEditor();$('#print').focus()}
 $('#export').onclick=()=>window.print()
 window.addEventListener('resize',fit)
 
 export async function draft(){
-  const fields=['columns','inset','primary','secondary','font','size','accent','from','until','theme','headline','dedication','reflection','gap']
+  const fields=['columns','inset','primary','secondary','font','size','accent','coverStyle','photoFrameStyle','quoteDensity','from','until','theme','headline','dedication','reflection','gap']
   const state=Object.fromEntries(fields.map(k=>[k,$('#'+k).value]))
   const {me,other}=getSideLabels()
   if($('#labelMe')?.value.trim()) state.meName=me
@@ -858,6 +1057,7 @@ export async function draft(){
   state.splitWidth=Number($('#splitWidth').value)
   state.withTypes=$('#withTypes').checked
   state.withRhythm=$('#withRhythm').checked
+  state.withBadges=$('#withBadges')?.checked??false
   state.expanded=$('#expanded').checked
   state.parts=[...$('#sections').children].map(line=>({
     layout:line.querySelector('select').value,title:line.querySelector('.blockTitle')?.value,
@@ -880,6 +1080,10 @@ function applyState(state){
   $('#font').value=state.font??'auto'
   $('#size').value=state.size??'11'
   $('#accent').value=state.accent??'auto'
+  const studioStyle=normalizeStudioStyle(state)
+  if($('#coverStyle')) $('#coverStyle').value=studioStyle.coverStyle
+  if($('#photoFrameStyle')) $('#photoFrameStyle').value=studioStyle.photoFrameStyle
+  if($('#quoteDensity')) $('#quoteDensity').value=studioStyle.quoteDensity
   orderPages(state.order)
   $('#splitWidth').value=state.splitWidth??50
   $('#columns').value=state.columns??'1'
@@ -899,6 +1103,7 @@ function applyState(state){
   $('#expanded').checked=state.expanded
   $('#withRhythm').checked=state.withRhythm===true
   $('#withTypes').checked=state.withTypes===true
+  if($('#withBadges')) $('#withBadges').checked=state.withBadges===true
   $('#from').dispatchEvent(new Event('change'))
 }
 $('#saveDraft').onclick=async()=>{
@@ -932,8 +1137,10 @@ function clearProject(){
   $('#applyBox').hidden=true
 }
 export async function saveWork(password){
+  const original=source
   const cards=albumState(),audio=audioState()
   const state=await draft()
+  if(source!==original) throw Error('聊天文件已更换，请重新保存工程')
   const data={format:1,state,cards,audio}
   validateProject(data,state.key)
   return pack(data,password)

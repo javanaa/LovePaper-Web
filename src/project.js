@@ -107,20 +107,37 @@ async function checkImage({src,width,height}){
   }
   requireValid(false)
 }
-async function lookup(file,refs){
+async function lookup(file,refs,{timeoutMs=30000,signal}={}){
   if(!refs.length) return new Map()
+  if(signal?.aborted) throw Error('已取消工程校验')
   const worker=new Worker(new URL('./lookup.js',import.meta.url),{type:'module'})
+  const reqId=1
+  let timer,onAbort
   try{
     return await new Promise((resolve,reject)=>{
-      const fail=()=>reject(Error('无法从聊天文件核对来源'))
-      worker.onerror=fail
+      let done=false
+      const finish=(fn,val)=>{if(done) return;done=true;fn(val)}
+      const fail=msg=>finish(reject,Error(msg||'无法从聊天文件核对来源'))
+      timer=setTimeout(()=>fail('核对聊天来源超时，请重试'),timeoutMs)
+      onAbort=()=>fail('已取消工程校验')
+      signal?.addEventListener('abort',onAbort,{once:true})
+      worker.onerror=()=>fail()
       worker.onmessage=({data})=>{
-        if(data.failed||data.result.length!==refs.length) return fail()
-        resolve(new Map(data.result.map(m=>[m.index,m])))
+        if(!data || data.id!==reqId) return
+        if(data.failed || !Array.isArray(data.result) || data.result.length!==refs.length) return fail()
+        finish(resolve,new Map(data.result.map(m=>[m.index,m])))
       }
-      worker.postMessage({id:1,file,query:{from:-Infinity,until:Infinity,mode:'project',index:refs}})
+      try{
+        worker.postMessage({id:reqId,file,query:{from:-Infinity,until:Infinity,mode:'project',index:refs}})
+      }catch{ fail() }
     })
-  }finally{worker.terminate()}
+  }finally{
+    if(timer) clearTimeout(timer)
+    if(onAbort) signal?.removeEventListener('abort',onAbort)
+    worker.onmessage=null
+    worker.onerror=null
+    worker.terminate()
+  }
 }
 export async function hydrate(project,file){
   const rows=await lookup(file,project.refs)

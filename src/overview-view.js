@@ -3,6 +3,7 @@ import {sum} from './rhythm.js'
 import {download} from './draft.js'
 import {renderPNG} from './charts.js'
 import {normalizeSideLabels,getSideLabels,EXPORT_FONT_STACKS} from './wrapped-core.js'
+import {summarizeParticipants,evaluateBadges,BADGE_CATEGORIES,renderBadgeGlyphSVG,getGlyphSpecs} from './badges-core.js'
 export {getSideLabels}
 const OVERVIEW_BODY_FONT=EXPORT_FONT_STACKS.editorial.body
 const OVERVIEW_DISP_FONT=EXPORT_FONT_STACKS.editorial.display
@@ -50,37 +51,112 @@ function addExport(container,svg,filename){
   container.append(bar)
 }
 
-let lastOverview=null, lastEdge=null
+let lastOverview=null, lastEdge=null, badgeCategory='all', badgeShowAll=false
+function resolveLabels(authorCount){
+  const raw=getSideLabels()
+  const customOther=Boolean($('#labelOther')?.value?.trim())
+  const other=(authorCount>=3&&!customOther)?`其他 ${authorCount-1} 人`:raw.other
+  return {me:raw.me,other}
+}
 export function getVisualSnapshot(){return {overview:lastOverview,edge:lastEdge}}
+export function getBadgeState(){
+  if(!lastOverview && !lastEdge) return {allBadges:[],unlocked:[],authorCount:0,isGroup:false,from:'',until:'',labels:getSideLabels()}
+  const authorCount=summarizeParticipants(lastEdge?.authors??lastOverview?.authors).authorCount||2
+  const isGroup=authorCount>=3
+  const labels=resolveLabels(authorCount)
+  const allBadges=evaluateBadges({
+    rhythmData:lastEdge?.rhythmData,
+    habitData:lastEdge?.habitData,
+    overview:lastOverview,
+    labels,
+    authorCount
+  })
+  return {
+    allBadges,
+    unlocked:allBadges.filter(b=>b.unlocked),
+    authorCount,
+    isGroup,
+    from:lastEdge?.from||lastOverview?.from||'',
+    until:lastEdge?.until||lastOverview?.until||'',
+    labels
+  }
+}
 export function renderOverviewVisuals(data){
   lastOverview=data
-  const {total,personal,outgoing,unknown,activeDays,streak,peak,voiceCount,callCount,kinds,from,until}=data
+  const {total,personal,outgoing,unknown,activeDays,streak,peak,voiceCount,callCount,kinds,from,until,authors}=data
+  const groupInfo=summarizeParticipants(authors)
+  if(typeof document!=='undefined'){
+    document.documentElement.dataset.isGroup=groupInfo.isGroup?'yes':'no'
+    document.documentElement.dataset.groupCount=String(groupInfo.authorCount||0)
+  }
   $('#kpiStreak').textContent=fmt(streak)
   $('#kpiVoice').textContent=fmt(voiceCount)
   $('#kpiCalls').textContent=fmt(callCount)
   const [blue,rose]=colorsForGraph()
   const splitBox=$('#splitVisual')
   splitBox.replaceChildren()
-  if(personal && !unknown){
-    const {me,other}=getSideLabels()
-    const incoming=personal-outgoing
-    const ratioOut=(100*outgoing/personal).toFixed(1)
-    const ratioIn=(100*incoming/personal).toFixed(1)
+  if(personal && (!unknown || groupInfo.isGroup)){
+    const {me,other}=resolveLabels(groupInfo.authorCount)
     const head=dom('div','visualHeader')
-    head.append(dom('h3','','把生活递到对方面前'),dom('small','',from+' — '+until))
-    const legend=dom('div','splitLegend')
-    const leftInfo=dom('span','sideBlue',me+'：'+fmt(outgoing)+' 条 ('+ratioOut+'%)')
-    const rightInfo=dom('span','sideRose',other+'：'+fmt(incoming)+' 条 ('+ratioIn+'%)')
-    legend.append(leftInfo,rightInfo)
-    const track=dom('div','splitTrack')
-    const barOut=dom('div','splitBarOut')
-    barOut.style.width=ratioOut+'%'
-    barOut.style.background=blue
-    const barIn=dom('div','splitBarIn')
-    barIn.style.width=ratioIn+'%'
-    barIn.style.background=rose
-    track.append(barOut,barIn)
-    splitBox.append(head,legend,track,dom('p','note','消息份额只呈现发送行为，不用于衡量关系里的爱与付出。'))
+    head.append(dom('h3','',groupInfo.isGroup?'群聊参与构成与份额':'把生活递到对方面前'),dom('small','',from+' — '+until))
+    splitBox.append(head)
+    if(groupInfo.isGroup){
+      const banner=dom('div','groupModeBanner')
+      banner.append(
+        dom('strong','',`检测到 ${groupInfo.authorCount} 位参与者 · 已切换群聊统计模式`),
+        dom('span','',unknown
+          ?'当前导出缺少明确收发方向，下方按匿名成员编号展示各自消息占比。'
+          :`上方条形按「${me} vs ${other}」汇总，下方按匿名成员编号展示发言份额（不暴露原始账号）。`)
+      )
+      splitBox.append(banner)
+    }
+    if(!unknown){
+      const incoming=personal-outgoing
+      const ratioOut=(100*outgoing/personal).toFixed(1)
+      const ratioIn=(100*incoming/personal).toFixed(1)
+      const legend=dom('div','splitLegend')
+      const leftInfo=dom('span','sideBlue',me+'：'+fmt(outgoing)+' 条 ('+ratioOut+'%)')
+      const rightInfo=dom('span','sideRose',other+'：'+fmt(incoming)+' 条 ('+ratioIn+'%)')
+      legend.append(leftInfo,rightInfo)
+      const track=dom('div','splitTrack')
+      const barOut=dom('div','splitBarOut')
+      barOut.style.width=ratioOut+'%'
+      barOut.style.background=blue
+      const barIn=dom('div','splitBarIn')
+      barIn.style.width=ratioIn+'%'
+      barIn.style.background=rose
+      track.append(barOut,barIn)
+      splitBox.append(legend,track)
+    }
+    if(groupInfo.isGroup && groupInfo.members.length){
+      const list=dom('div','memberShareList')
+      const palette=[blue,rose,'#6a9586','#be8e4b','#6b5b8c','#5a7672']
+      const maxShare=Math.max(1,...groupInfo.members.map(m=>m.share))
+      groupInfo.members.forEach((m,idx)=>{
+        const row=dom('div','memberShareRow')
+        row.append(dom('span','memberLabel',m.label))
+        const barWrap=dom('div','memberShareTrack')
+        const fill=dom('div','memberShareFill')
+        fill.style.width=Math.max(2,(m.share/maxShare*100)).toFixed(1)+'%'
+        fill.style.background=palette[idx%palette.length]
+        barWrap.append(fill)
+        row.append(barWrap,dom('span','memberMeta',`${fmt(m.count)} 条 · ${m.share.toFixed(1)}%`))
+        list.append(row)
+      })
+      if(groupInfo.extraCount>0){
+        const row=dom('div','memberShareRow')
+        row.append(dom('span','memberLabel',`其余 ${groupInfo.extraCount} 人`))
+        const barWrap=dom('div','memberShareTrack')
+        const fill=dom('div','memberShareFill')
+        fill.style.width=Math.max(2,(groupInfo.extraShare/maxShare*100)).toFixed(1)+'%'
+        fill.style.background='#9ba09c'
+        barWrap.append(fill)
+        row.append(barWrap,dom('span','memberMeta',`${fmt(groupInfo.extraMessages)} 条 · ${groupInfo.extraShare.toFixed(1)}%`))
+        list.append(row)
+      }
+      splitBox.append(list)
+    }
+    splitBox.append(dom('p','note',groupInfo.isGroup?'群聊占比仅展示匿名成员的活跃分布，保护隐私且不作为关系亲疏评价。':'消息份额只呈现发送行为，不用于衡量关系里的爱与付出。'))
     splitBox.hidden=false
   }else{
     splitBox.hidden=true
@@ -138,113 +214,157 @@ export function renderOverviewVisuals(data){
 }
 
 export function buildAwards({rhythmData,habitData,overview,labels=getSideLabels()}){
-  if(!habitData?.sessions || !habitData.lastSender) return []
-  const {me,other}=normalizeSideLabels(labels)
-  const awards=[]
-  const rate0=habitData.instantRate?.[0]??0, rate1=habitData.instantRate?.[1]??0
-  if((habitData.replyCounts?.[0]??0)>=2 || (habitData.replyCounts?.[1]??0)>=2){
-    const meTop=rate0>=rate1
-    awards.push({
-      kicker:'秒回响应',
-      title:'秒回响应 · '+(meTop?me:other),
-      metric:'1 分钟内回复 '+(meTop?rate0:rate1)+'% · '+fmt(meTop?habitData.instantReplies[0]:habitData.instantReplies[1])+' 次',
-      color:meTop?'blue':'rose',
-      glyph:'bolt'
-    })
-  }
-  const iceTot=(habitData.icebreakers?.[0]??0)+(habitData.icebreakers?.[1]??0)
-  if(iceTot>0){
-    const meIce=habitData.icebreakers[0]>=habitData.icebreakers[1]
-    awards.push({
-      kicker:'打破沉默',
-      title:'破冰先锋 · '+(meIce?me:other),
-      metric:'沉默 24 小时后先开口 '+fmt(meIce?habitData.icebreakers[0]:habitData.icebreakers[1])+' 次',
-      color:meIce?'blue':'rose',
-      glyph:'spark'
-    })
-  }else if(habitData.sentFirst!==null){
-    const partnerFirst=habitData.sessions-habitData.sentFirst
-    const meFirst=habitData.sentFirst>=partnerFirst
-    awards.push({
-      kicker:'主动开场',
-      title:'对话开场官 · '+(meFirst?me:other),
-      metric:'共主动发起 '+fmt(meFirst?habitData.sentFirst:partnerFirst)+' 段对话',
-      color:meFirst?'blue':'rose',
-      glyph:'spark'
-    })
-  }
-  const night0=habitData.nightMessages?.[0]??0, night1=habitData.nightMessages?.[1]??0
-  if(night0+night1>0){
-    awards.push({
-      kicker:'深夜陪伴',
-      title:'深夜同路人',
-      metric:'23:00–04:59 共交流 '+fmt(night0+night1)+' 条 · '+me+' '+fmt(night0)+' / '+other+' '+fmt(night1),
-      color:'ink',
-      glyph:'moon'
-    })
-  }
-  const morn0=habitData.morningMessages?.[0]??0, morn1=habitData.morningMessages?.[1]??0
-  if(morn0+morn1>0){
-    const meMorn=morn0>=morn1
-    awards.push({
-      kicker:'晨间问候',
-      title:'早安打卡官 · '+(meMorn?me:other),
-      metric:'05:00–09:59 共发出 '+fmt(morn0+morn1)+' 条晨间消息',
-      color:meMorn?'blue':'rose',
-      glyph:'sun'
-    })
-  }
-  const followTot=(habitData.followUps?.[0]??0)+(habitData.followUps?.[1]??0)
-  if(followTot>0){
-    const meFol=habitData.followUps[0]>=habitData.followUps[1]
-    awards.push({
-      kicker:'温柔追问',
-      title:'锲而不舍搭档',
-      metric:'未收到回复时补发 '+fmt(followTot)+' 次 · '+(meFol?me:other)+' 居多',
-      color:meFol?'blue':'rose',
-      glyph:'wave'
-    })
-  }
-  const streak=overview?.streak??0
-  awards.push({
-    kicker:'长期记录',
-    title:streak>=30?'长情连续打卡':'日常绵长对话',
-    metric:'最长连续 '+fmt(streak)+' 天 · 单段最高 '+fmt(habitData.longest)+' 条',
-    color:'ink',
-    glyph:'ring'
-  })
-  return awards.slice(0,6)
+  const authorCount=summarizeParticipants(overview?.authors).authorCount||2
+  const all=evaluateBadges({rhythmData,habitData,overview,labels:normalizeSideLabels(labels),authorCount})
+  return all.filter(b=>b.unlocked).map(b=>({
+    kicker:b.kicker,
+    title:b.displayTitle,
+    metric:b.metric,
+    color:b.color,
+    glyph:b.glyph
+  }))
 }
 
-function awardEmblemSvg(glyph,color){
-  const svg=svgEl('svg',{viewBox:'0 0 36 36',width:34,height:34,'aria-hidden':'true'})
-  svg.append(svgEl('circle',{cx:18,cy:18,r:16,fill:'none',stroke:color,'stroke-width':1.4,opacity:0.45}))
-  svg.append(svgEl('circle',{cx:18,cy:18,r:12.5,fill:'none',stroke:color,'stroke-width':0.9,opacity:0.25}))
-  if(glyph==='bolt'){
-    svg.append(svgEl('polyline',{points:'20,9 13,19 18,19 16,27 23,17 18,17 20,9',fill:'none',stroke:color,'stroke-width':1.6,'stroke-linejoin':'round','stroke-linecap':'round'}))
-  }else if(glyph==='moon'){
-    svg.append(svgEl('path',{d:'M21 11.5 A7 7 0 1 0 24.5 22.5 A5.5 5.5 0 1 1 21 11.5 Z',fill:'none',stroke:color,'stroke-width':1.5,'stroke-linejoin':'round'}))
-  }else if(glyph==='sun'){
-    svg.append(svgEl('circle',{cx:18,cy:18,r:4.2,fill:'none',stroke:color,'stroke-width':1.5}))
-    for(let i=0;i<8;i++){
-      const a=i*Math.PI/4
-      svg.append(svgEl('line',{x1:(18+6.6*Math.cos(a)).toFixed(1),y1:(18+6.6*Math.sin(a)).toFixed(1),x2:(18+9*Math.cos(a)).toFixed(1),y2:(18+9*Math.sin(a)).toFixed(1),stroke:color,'stroke-width':1.3,'stroke-linecap':'round'}))
-    }
-  }else if(glyph==='spark'){
-    svg.append(svgEl('path',{d:'M18 9 L20 16 L27 18 L20 20 L18 27 L16 20 L9 18 L16 16 Z',fill:'none',stroke:color,'stroke-width':1.4,'stroke-linejoin':'round'}))
-  }else if(glyph==='wave'){
-    svg.append(svgEl('path',{d:'M10 18 Q14 13 18 18 T26 18',fill:'none',stroke:color,'stroke-width':1.6,'stroke-linecap':'round'}))
-    svg.append(svgEl('path',{d:'M12 22 Q15 19 18 22 T24 22',fill:'none',stroke:color,'stroke-width':1.2,'stroke-linecap':'round',opacity:0.65}))
-  }else{
-    svg.append(svgEl('circle',{cx:15.5,cy:18,r:5.2,fill:'none',stroke:color,'stroke-width':1.4}))
-    svg.append(svgEl('circle',{cx:20.5,cy:18,r:5.2,fill:'none',stroke:color,'stroke-width':1.4}))
+function appendGlyphToSvg(parent,glyph,x,y,color,scale=1){
+  const g=svgEl('g',{transform:`translate(${x},${y})${scale!==1?` scale(${scale})`:''}`})
+  g.append(svgEl('circle',{cx:18,cy:18,r:16,fill:'none',stroke:color,'stroke-width':1.35,opacity:0.5}))
+  g.append(svgEl('circle',{cx:18,cy:18,r:12.4,fill:'none',stroke:color,'stroke-width':0.85,opacity:0.25}))
+  for(const [tag,attrs] of getGlyphSpecs(glyph)){
+    g.append(svgEl(tag,{fill:'none',stroke:color,'stroke-width':1.45,'stroke-linecap':'round','stroke-linejoin':'round',...attrs}))
   }
+  parent.append(g)
+}
+
+function buildBadgeShareCardSVG(aw,{color,from,until,panelTitle}){
+  const W=640,H=420
+  const svg=svgEl('svg',{xmlns:ns,viewBox:`0 0 ${W} ${H}`,width:W,height:H,'font-family':OVERVIEW_BODY_FONT})
+  svg.append(svgEl('rect',{width:W,height:H,fill:'#faf8f2',rx:14}))
+  svg.append(svgEl('rect',{x:18,y:18,width:W-36,height:H-36,fill:'none',stroke:'#ddd5c6','stroke-width':1.2,rx:10}))
+  svg.append(svgEl('rect',{x:26,y:26,width:W-52,height:H-52,fill:'none',stroke:'#e6dfd1','stroke-width':0.8,rx:6}))
+  svg.append(svgEl('text',{x:48,y:60,'font-size':11.5,'letter-spacing':1.6,fill:'#964d42'},`${panelTitle} · ${aw.kicker}`))
+  svg.append(svgEl('text',{x:W-48,y:60,'text-anchor':'end','font-size':11.5,fill:'#6c7571'},aw.unlocked?'已点亮印记':'待解锁图鉴'))
+  svg.append(svgEl('line',{x1:48,y1:76,x2:W-48,y2:76,stroke:'#e4ded4'}))
+  // Large centered emblem
+  appendGlyphToSvg(svg,aw.glyph,W/2-48,100,color,96/36)
+  svg.append(svgEl('text',{x:W/2,y:236,'text-anchor':'middle','font-size':28,'font-weight':700,'font-family':OVERVIEW_DISP_FONT,fill:'#233c38'},aw.displayTitle))
+  svg.append(svgEl('text',{x:W/2,y:272,'text-anchor':'middle','font-size':15,fill:'#4e5e59'},aw.metric))
+  if(aw.unlocked && aw.rule){
+    svg.append(svgEl('text',{x:W/2,y:304,'text-anchor':'middle','font-size':12,fill:'#7b827d'},'解锁条件：'+aw.rule))
+  }
+  svg.append(svgEl('line',{x1:48,y1:340,x2:W-48,y2:340,stroke:'#e4ded4'}))
+  svg.append(svgEl('text',{x:48,y:372,'font-size':12,fill:'#6c7571'},`${from} — ${until}`))
+  svg.append(svgEl('text',{x:W-48,y:372,'text-anchor':'end','font-size':13,'font-family':OVERVIEW_DISP_FONT,fill:'#233c38'},'LovePaper · Every Message Tells a Story.'))
   return svg
+}
+
+let badgeModalState=null
+function ensureBadgeModal(){
+  let dlg=$('#badgeDetailDialog')
+  if(dlg) return dlg
+  dlg=document.createElement('dialog')
+  dlg.id='badgeDetailDialog'
+  dlg.className='badgeDetailDialog'
+  dlg.setAttribute('aria-labelledby','badgeModalTitle')
+  dlg.addEventListener('click',e=>{
+    if(e.target===dlg) dlg.close()
+  })
+  dlg.addEventListener('keydown',e=>{
+    if(!badgeModalState) return
+    if(e.key==='ArrowLeft'){e.preventDefault();stepBadgeModal(-1)}
+    else if(e.key==='ArrowRight'){e.preventDefault();stepBadgeModal(1)}
+  })
+  document.body.append(dlg)
+  return dlg
+}
+function stepBadgeModal(delta){
+  if(!badgeModalState) return
+  const {list}=badgeModalState
+  const next=(badgeModalState.index+delta+list.length)%list.length
+  badgeModalState.index=next
+  renderBadgeModalContent()
+}
+function renderBadgeModalContent(){
+  const dlg=ensureBadgeModal()
+  if(!badgeModalState) return
+  const {list,index,meta}=badgeModalState
+  const aw=list[index]
+  if(!aw) return
+  const color=aw.unlocked?meta.paletteMap[aw.color]:'#8d928e'
+  const catLabel=BADGE_CATEGORIES.find(c=>c.key===aw.category)?.label||'互动印记'
+  dlg.replaceChildren()
+
+  const shell=dom('div','badgeModalShell')
+  const head=dom('div','badgeModalHead')
+  head.append(dom('span','badgeModalCounter',`${catLabel} · ${index+1} / ${list.length}`))
+  const closeBtn=dom('button','badgeModalClose light','×')
+  closeBtn.type='button'
+  closeBtn.setAttribute('aria-label','关闭印记详情')
+  closeBtn.onclick=()=>dlg.close()
+  head.append(closeBtn)
+
+  const hero=dom('div',aw.unlocked?'badgeModalHero':'badgeModalHero is-locked')
+  hero.append(renderBadgeGlyphSVG(aw.glyph,color,84))
+  const statusLine=dom('span',aw.unlocked?'badgeModalStatus':'badgeModalStatus is-locked',aw.unlocked?'已点亮':'待解锁')
+  const title=dom('h3','',aw.displayTitle)
+  title.id='badgeModalTitle'
+  const kicker=dom('span','awardKicker',aw.kicker)
+  const metric=dom('p','badgeModalMetric',aw.metric)
+  hero.append(kicker,title,statusLine,metric)
+  if(aw.unlocked && aw.rule){
+    hero.append(dom('p','note badgeModalRule','解锁条件：'+aw.rule))
+  }
+  if(meta.from && meta.until){
+    hero.append(dom('p','note badgeModalPeriod',`统计区间：${meta.from} — ${meta.until}`))
+  }
+
+  const actions=dom('div','badgeModalActions')
+  const navGroup=dom('div','badgeModalNav')
+  const prevBtn=dom('button','light','‹ 上一枚')
+  prevBtn.type='button'
+  prevBtn.disabled=list.length<=1
+  prevBtn.onclick=()=>stepBadgeModal(-1)
+  const nextBtn=dom('button','light','下一枚 ›')
+  nextBtn.type='button'
+  nextBtn.disabled=list.length<=1
+  nextBtn.onclick=()=>stepBadgeModal(1)
+  navGroup.append(prevBtn,nextBtn)
+
+  const exportGroup=dom('div','badgeModalExport')
+  const safeName=aw.title.replace(/[^\p{L}\p{N}_-]+/gu,'')
+  const buildSvg=()=>new XMLSerializer().serializeToString(buildBadgeShareCardSVG(aw,{color,from:meta.from,until:meta.until,panelTitle:meta.panelTitle}))
+  const svgBtn=dom('button','light','导出 SVG')
+  svgBtn.type='button'
+  svgBtn.onclick=()=>download(new Blob([buildSvg()],{type:'image/svg+xml'}),`LovePaper-印记-${safeName}.svg`)
+  const pngBtn=dom('button','','导出分享卡 PNG')
+  pngBtn.type='button'
+  pngBtn.onclick=async()=>{
+    try{
+      const blob=await renderPNG(buildSvg())
+      download(blob,`LovePaper-印记-${safeName}.png`)
+    }catch{}
+  }
+  exportGroup.append(svgBtn,pngBtn)
+  actions.append(navGroup,exportGroup)
+
+  shell.append(head,hero,actions)
+  dlg.append(shell)
+}
+function openBadgeModal(list,index,meta){
+  badgeModalState={list,index,meta}
+  renderBadgeModalContent()
+  const dlg=ensureBadgeModal()
+  if(typeof dlg.showModal==='function'){
+    if(!dlg.open) dlg.showModal()
+  }else{
+    dlg.setAttribute('open','')
+  }
 }
 
 export function renderDayEdgeAndHabits(data){
   lastEdge=data
-  const {me,other}=getSideLabels()
+  const authorCount=summarizeParticipants(data.authors??lastOverview?.authors).authorCount||2
+  const isGroup=authorCount>=3
+  const {me,other}=resolveLabels(authorCount)
   const {rhythmData,habitData,from,until}=data
   const [blue,rose]=colorsForGraph()
   const cardsBox=$('#habitCards')
@@ -282,46 +402,80 @@ export function renderDayEdgeAndHabits(data){
 
   const awardsBox=$('#awardsVisual')
   if(awardsBox){
-    awardsBox.replaceChildren()
-    const awards=buildAwards({rhythmData,habitData,overview:lastOverview})
-    if(awards.length){
+    const paintAwards=()=>{
+      awardsBox.replaceChildren()
+      const allBadges=evaluateBadges({rhythmData,habitData,overview:lastOverview,labels:{me,other},authorCount})
+      if(!allBadges.length){awardsBox.hidden=true;return}
+      const unlocked=allBadges.filter(b=>b.unlocked)
+      const panelTitle=isGroup?'群聊互动印记':'双人互动印记'
       awardsBox.hidden=false
       const head=dom('div','visualHeader')
-      head.append(dom('h3','','双人互动印记'),dom('small','',from+' — '+until+' · 依当前选区真实数据生成'))
+      head.append(dom('h3','',panelTitle),dom('small','',from+' — '+until+' · 已解锁 '+unlocked.length+' / '+allBadges.length+' 枚印记'))
       awardsBox.append(head)
-      const list=dom('div','awardsGrid')
-      const paletteMap={blue,rose,ink:'#2d4540'}
-      for(const aw of awards){
-        const c=paletteMap[aw.color]
-        const item=dom('div','awardItem')
-        const emblem=dom('div','awardEmblem')
-        emblem.append(awardEmblemSvg(aw.glyph,c))
-        const body=dom('div','awardBody')
-        body.append(dom('span','awardKicker',aw.kicker),dom('h4','',aw.title),dom('p','note',aw.metric))
-        item.append(emblem,body)
-        list.append(item)
-      }
-      awardsBox.append(list)
 
-      const svg=svgEl('svg',{viewBox:'0 0 840 340',width:840,height:340,'font-family':OVERVIEW_BODY_FONT,role:'img','aria-label':'双人互动印记'})
-      svg.append(svgEl('rect',{width:840,height:340,fill:'#fffdf9',rx:12}))
-      svg.append(svgEl('text',{x:34,y:42,'font-size':22,'font-family':OVERVIEW_DISP_FONT,fill:'#233c38'},'双人互动印记'))
-      svg.append(svgEl('text',{x:806,y:42,'text-anchor':'end','font-size':12,fill:'#6c7571'},from+' — '+until))
+      const toolbar=dom('div','awardsToolbar')
+      const cats=dom('div','awardsCats')
+      for(const cat of BADGE_CATEGORIES){
+        const btn=dom('button','awardsCatBtn',cat.label)
+        btn.type='button'
+        btn.setAttribute('aria-pressed',String(badgeCategory===cat.key))
+        btn.onclick=()=>{badgeCategory=cat.key;paintAwards()}
+        cats.append(btn)
+      }
+      const toggleBtn=dom('button','awardsToggleBtn light',badgeShowAll?'只看已解锁 ('+unlocked.length+')':'查看全部 '+allBadges.length+' 枚图鉴')
+      toggleBtn.type='button'
+      toggleBtn.setAttribute('aria-pressed',String(badgeShowAll))
+      toggleBtn.onclick=()=>{badgeShowAll=!badgeShowAll;paintAwards()}
+      toolbar.append(cats,toggleBtn)
+      awardsBox.append(toolbar)
+
+      const visible=allBadges.filter(b=>(badgeCategory==='all'||b.category===badgeCategory)&&(badgeShowAll||b.unlocked))
+      const paletteMap={blue,rose,ink:'#2d4540'}
+      if(!visible.length){
+        const emptyMsg=badgeShowAll
+          ?'该分类下暂无印记。'
+          :(unlocked.length?'该分类下暂未解锁印记，切换「查看全部 '+allBadges.length+' 枚图鉴」可查看解锁条件。':'当前选区尚未点亮印记，切换「查看全部 '+allBadges.length+' 枚图鉴」可查看全部条件。')
+        awardsBox.append(dom('p','note',emptyMsg))
+      }else{
+        const list=dom('div','awardsGrid')
+        visible.forEach((aw,idx)=>{
+          const c=aw.unlocked?paletteMap[aw.color]:'#8d928e'
+          const item=dom('button',aw.unlocked?'awardItem':'awardItem is-locked')
+          item.type='button'
+          item.setAttribute('aria-label',`${aw.displayTitle}，${aw.unlocked?'已点亮':'待解锁'}，点击查看详情`)
+          item.onclick=()=>openBadgeModal(visible,idx,{paletteMap,from,until,panelTitle})
+          const emblem=dom('div','awardEmblem')
+          emblem.append(renderBadgeGlyphSVG(aw.glyph,c,38))
+          const body=dom('div','awardBody')
+          const kickerRow=dom('div','awardKickerRow')
+          kickerRow.append(dom('span','awardKicker',aw.kicker),dom('span','awardStatus',aw.unlocked?'已点亮':'待解锁'))
+          body.append(kickerRow,dom('h4','',aw.displayTitle),dom('p','note',aw.metric))
+          item.append(emblem,body)
+          list.append(item)
+        })
+        awardsBox.append(list)
+      }
+
+      const expList=unlocked.length?unlocked:allBadges.slice(0,6)
+      const rows=Math.ceil(expList.length/2)
+      const svgH=84+rows*76+18
+      const svg=svgEl('svg',{viewBox:`0 0 840 ${svgH}`,width:840,height:svgH,'font-family':OVERVIEW_BODY_FONT,role:'img','aria-label':panelTitle})
+      svg.append(svgEl('rect',{width:840,height:svgH,fill:'#fffdf9',rx:12}))
+      svg.append(svgEl('text',{x:34,y:42,'font-size':22,'font-family':OVERVIEW_DISP_FONT,fill:'#233c38'},panelTitle))
+      svg.append(svgEl('text',{x:806,y:42,'text-anchor':'end','font-size':12,fill:'#6c7571'},from+' — '+until+' · 已解锁 '+unlocked.length+'/'+allBadges.length))
       svg.append(svgEl('line',{x1:34,y1:58,x2:806,y2:58,stroke:'#e4ded4'}))
-      awards.forEach((aw,idx)=>{
+      expList.forEach((aw,idx)=>{
         const col=idx%2,row=Math.floor(idx/2)
-        const x=34+col*396,y=78+row*82
+        const x=34+col*396,y=74+row*76
         const c=paletteMap[aw.color]
-        svg.append(svgEl('circle',{cx:x+20,cy:y+28,r:16,fill:'none',stroke:c,'stroke-width':1.5,opacity:0.5}))
-        svg.append(svgEl('circle',{cx:x+20,cy:y+28,r:5,fill:c,opacity:0.8}))
-        svg.append(svgEl('text',{x:x+48,y:y+15,'font-size':11,fill:'#6c7571'},aw.kicker))
-        svg.append(svgEl('text',{x:x+48,y:y+35,'font-size':17,'font-family':OVERVIEW_DISP_FONT,fill:'#233c38'},aw.title))
-        svg.append(svgEl('text',{x:x+48,y:y+55,'font-size':12,fill:'#5b6b66'},aw.metric))
+        appendGlyphToSvg(svg,aw.glyph,x+2,y+10,c)
+        svg.append(svgEl('text',{x:x+48,y:y+15,'font-size':10.5,fill:'#6c7571'},aw.kicker))
+        svg.append(svgEl('text',{x:x+48,y:y+34,'font-size':15.5,'font-family':OVERVIEW_DISP_FONT,fill:'#233c38'},aw.displayTitle))
+        svg.append(svgEl('text',{x:x+48,y:y+52,'font-size':11.5,fill:'#5b6b66'},aw.metric))
       })
       addExport(awardsBox,svg,'LovePaper-互动印记')
-    }else{
-      awardsBox.hidden=true
     }
+    paintAwards()
   }
 
   const edgeBox=$('#dayEdgeVisual')

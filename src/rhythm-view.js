@@ -42,8 +42,9 @@ for(const b of document.querySelectorAll('[data-graph]'))
   b.onclick=()=>{selected=Number(b.dataset.graph);paint()}
 $('#rhythmSide').onchange=paint
 $('#graphZoom').oninput=e=>$('.rhythmGraph').style.width=e.target.value+'%'
-$('#saveSVG').onclick=()=>download(new Blob([svg(model)],{type:'image/svg+xml'}),'LovePaper-'+names[selected]+'.svg')
+$('#saveSVG').onclick=()=>{if(!model) return;download(new Blob([svg(model)],{type:'image/svg+xml'}),'LovePaper-'+names[selected]+'.svg')}
 $('#savePNG').onclick=()=>{
+  if(!model) return
   const name='LovePaper-'+names[selected]+'.png'
   $('#rhythmChart').toBlob(blob=>{if(blob)download(blob,name)})
 }

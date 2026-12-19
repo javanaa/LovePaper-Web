@@ -9,6 +9,7 @@ export async function fingerprint(file) {
   const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',hashes))
   return Array.from(digest,x=>x.toString(16).padStart(2,'0')).join('')
 }
+import {COVER_STYLES,PHOTO_FRAME_STYLES,QUOTE_DENSITIES} from './journal-core.js'
 export function validateDraft(d,key) {
   const valid=(s,n)=>typeof s==='string' && s.length<=n
   const date=s=>valid(s,10)&&/^\d{4}-\d\d-\d\d$/.test(s) && Number.isFinite(Date.parse(s)) &&
@@ -16,14 +17,18 @@ export function validateDraft(d,key) {
   if(d?.version!==1 || !key || d.key!==key) throw Error('草稿与本次导入的文件不匹配')
   if([d.primary,d.secondary].some(v=>v!==undefined&&!/^#[a-f0-9]{6}$/i.test(v))) throw Error('配色无效')
   if([d.meName,d.otherName].some(v=>v!==undefined&&!valid(v,20))) throw Error('称呼设置无效')
-  if(d.order!==undefined&&(!Array.isArray(d.order)||d.order.length!==5||
-    !['main','hours','types','rhythm','album'].every(k=>d.order.includes(k))))throw Error('页面顺序无效')
+  if(d.order!==undefined&&(!Array.isArray(d.order)||
+    !((d.order.length===5&&['main','hours','types','rhythm','album'].every(k=>d.order.includes(k)))||
+      (d.order.length===6&&['main','hours','types','rhythm','badges','album'].every(k=>d.order.includes(k))))))throw Error('页面顺序无效')
   if(d.splitWidth!==undefined&&(!Number.isInteger(d.splitWidth)||d.splitWidth<35||d.splitWidth>65))throw Error('栏宽无效')
   if(!['1','2'].includes(d.columns??'1')||!['13','18','23'].includes(d.inset??'18')) throw Error('布局无效')
   if(!['auto','song','hei','kai'].includes(d.font??'auto')||
      !['auto','forest','rose','ink','ocean'].includes(d.accent??'auto')||
      !['10','11','12'].includes(d.size??'11')) throw Error('排版设置无效')
-  if((d.withTypes!==undefined && typeof d.withTypes!=='boolean') || (d.withRhythm!==undefined && typeof d.withRhythm!=='boolean') || !['nature','story','minimal','data'].includes(d.theme) ||
+  if((d.coverStyle!==undefined&&!COVER_STYLES.includes(d.coverStyle))||
+     (d.photoFrameStyle!==undefined&&!PHOTO_FRAME_STYLES.includes(d.photoFrameStyle))||
+     (d.quoteDensity!==undefined&&!QUOTE_DENSITIES.includes(d.quoteDensity))) throw Error('装帧样式无效')
+  if((d.withTypes!==undefined && typeof d.withTypes!=='boolean') || (d.withRhythm!==undefined && typeof d.withRhythm!=='boolean') || (d.withBadges!==undefined && typeof d.withBadges!=='boolean') || !['nature','story','minimal','data'].includes(d.theme) ||
       !valid(d.headline,20)||!valid(d.dedication,80)||!valid(d.reflection,12000)||
       !date(d.from)||!date(d.until)||d.from>d.until||
       !['30','60','120'].includes(d.gap)||typeof d.expanded!=='boolean'||

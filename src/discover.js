@@ -227,8 +227,10 @@ export function setupDiscovery(handlers){
   for(const id of ['keep','omit','filter']) $('#'+id).oninput=()=>actions.cancel()
   $('#discover').onclick=()=>{
     const options={keep:$('#keep').value,omit:$('#omit').value,filter:$('#filter').checked}
-    actions.analyze(options,showDiscovery)
     $('#insightStatus').textContent='正在本地分词并比对日期…'
+    actions.analyze(options,showDiscovery,()=>{
+      $('#insightStatus').textContent='本地分词分析失败，请重新点击或重新导入文件。'
+    })
   }
   linkedDiscovery=(data,side)=>{
     showDiscovery(data)

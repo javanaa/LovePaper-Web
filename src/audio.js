@@ -43,7 +43,7 @@ export async function measure(voices,files,progress,signal) {
   const lookup=new Map()
   for(const file of files) lookup.set(file.name,lookup.has(file.name)?null:file)
   const results=[]
-  let next=0,done=0
+  let next=0,done=0,lastAt=0
   async function task(){
     while(next<voices.length && !signal.aborted) {
       const position=next++,voice=voices[position]
@@ -53,7 +53,11 @@ export async function measure(voices,files,progress,signal) {
         catch { /* Unreadable files are excluded from the displayed coverage. */ }
       }
       done++
-      if(done%100===0 && !signal.aborted) progress(done)
+      const now=typeof performance!=='undefined'?performance.now():Date.now()
+      if((done===voices.length || done%25===0 || now-lastAt>=80) && !signal.aborted){
+        lastAt=now
+        progress(done)
+      }
     }
   }
   await Promise.all(Array.from({length:12},task))

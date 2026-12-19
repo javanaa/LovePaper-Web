@@ -58,7 +58,10 @@ async function hashDevice(id) {
   return id;
 }
 
-const deviceHash = await hashDevice(deviceId);
+let deviceHashPromise = null;
+function getDeviceHash() {
+  return deviceHashPromise ??= hashDevice(deviceId);
+}
 
 // ---------- 传输层：本地直连 / 线上桥页面 ----------
 async function directRequest(action, payload) {
@@ -76,15 +79,33 @@ async function directRequest(action, payload) {
 
 const pending = new Map();
 let bridgeFrame = null;
-let readyResolve, readyReject;
-const bridgeReady = new Promise((resolve, reject) => { readyResolve = resolve; readyReject = reject; });
+let bridgeReady = null;
+let readyResolve = null;
+let readyReject = null;
 let reqSeq = 0;
+
+function resetBridge(reason) {
+  if (bridgeFrame) {
+    bridgeFrame.remove();
+    bridgeFrame = null;
+  }
+  const rejectPrev = readyReject;
+  bridgeReady = null;
+  readyResolve = null;
+  readyReject = null;
+  if (reason && rejectPrev) rejectPrev(reason);
+  for (const [id, entry] of pending) {
+    clearTimeout(entry.timer);
+    pending.delete(id);
+    entry.reject(reason || new ApiError('NETWORK'));
+  }
+}
 
 function onBridgeMessage(event) {
   if (event.origin !== BRIDGE_ORIGIN) return;
   const data = event.data;
   if (!data || data.source !== 'lovepaper-treehole-bridge') return;
-  if (data.kind === 'ready') { readyResolve(); return; }
+  if (data.kind === 'ready') { readyResolve?.(); return; }
   const entry = pending.get(data.id);
   if (!entry) return;
   pending.delete(data.id);
@@ -96,27 +117,50 @@ function onBridgeMessage(event) {
 window.addEventListener('message', onBridgeMessage);
 
 function ensureBridge() {
-  if (!bridgeFrame) {
-    const timer = setTimeout(() => readyReject(new ApiError('BRIDGE_TIMEOUT')), 20000);
-    bridgeReady.then(() => clearTimeout(timer), () => clearTimeout(timer));
-    bridgeReady.catch(() => {});
-    bridgeFrame = document.createElement('iframe');
-    bridgeFrame.src = BRIDGE_URL;
-    bridgeFrame.title = 'LovePaper 树洞服务桥';
-    bridgeFrame.hidden = true;
-    bridgeFrame.setAttribute('aria-hidden', 'true');
-    document.body.appendChild(bridgeFrame);
+  if (!bridgeFrame || !bridgeReady) {
+    bridgeReady = new Promise((resolve, reject) => {
+      readyResolve = resolve;
+      readyReject = reject;
+    });
+    const currentReady = bridgeReady;
+    const timer = setTimeout(() => {
+      if (bridgeReady === currentReady) resetBridge(new ApiError('BRIDGE_TIMEOUT'));
+    }, 20000);
+    currentReady.then(() => clearTimeout(timer), () => clearTimeout(timer));
+    currentReady.catch(() => {});
+    const frame = document.createElement('iframe');
+    frame.src = BRIDGE_URL;
+    frame.title = 'LovePaper 树洞服务桥';
+    frame.hidden = true;
+    frame.setAttribute('aria-hidden', 'true');
+    frame.addEventListener('error', () => {
+      if (bridgeReady === currentReady) resetBridge(new ApiError('NETWORK'));
+    });
+    bridgeFrame = frame;
+    document.body.appendChild(frame);
   }
   return bridgeReady;
 }
 
 async function bridgeRequest(action, payload) {
   await ensureBridge();
+  const win = bridgeFrame?.contentWindow;
+  if (!win) {
+    resetBridge(new ApiError('NETWORK'));
+    throw new ApiError('NETWORK');
+  }
   return new Promise((resolve, reject) => {
     const id = `r${++reqSeq}-${Date.now()}`;
     const timer = setTimeout(() => { pending.delete(id); reject(new ApiError('NETWORK')); }, 15000);
     pending.set(id, { resolve, reject, timer });
-    bridgeFrame.contentWindow.postMessage({ source: 'lovepaper-treehole', id, action, payload }, BRIDGE_ORIGIN);
+    try {
+      win.postMessage({ source: 'lovepaper-treehole', id, action, payload }, BRIDGE_ORIGIN);
+    } catch {
+      clearTimeout(timer);
+      pending.delete(id);
+      resetBridge(new ApiError('NETWORK'));
+      reject(new ApiError('NETWORK'));
+    }
   });
 }
 
@@ -167,6 +211,7 @@ const state = {
   myScore: Math.min(5, Math.max(0, Number(safeGet(SCORE_STORAGE_KEY)) || 0)),
   reported: new Set(Array.isArray(savedReported) ? savedReported.map(Number) : []),
   loading: false,
+  listSeq: 0,
   submitting: false,
   rating: false,
   hoverScore: 0,
@@ -212,6 +257,7 @@ async function submitRating(score) {
   els.stars.querySelectorAll('button').forEach(b => { b.disabled = true; });
   setStatus(els.rateStatus, '正在记下评分…');
   try {
+    const deviceHash = await getDeviceHash();
     const res = await api('lp_rate', { p_score: score, p_device: deviceHash });
     state.myScore = score;
     state.summary.ratingCount = res.ratingCount ?? state.summary.ratingCount;
@@ -294,7 +340,7 @@ function renderList() {
     likeBtn.className = 'thLikeBtn';
     likeBtn.setAttribute('aria-pressed', String(Boolean(item.liked)));
     likeBtn.textContent = `${item.liked ? '♥' : '♡'} 赞 ${Number(item.likeCount) || 0}`;
-    likeBtn.disabled = Boolean(item.liked);
+    likeBtn.disabled = Boolean(item.liked || item.liking);
     likeBtn.title = item.liked ? '已经赞过这条留言' : '给这条留言点个赞';
     likeBtn.addEventListener('click', () => likeMessage(item));
     const reportBtn = document.createElement('button');
@@ -314,14 +360,19 @@ function renderList() {
 }
 
 async function likeMessage(item) {
-  if (item.liked || state.loading) return;
+  if (item.liked || item.liking) return;
+  item.liking = true;
+  renderList();
   try {
+    const deviceHash = await getDeviceHash();
     const res = await api('lp_like', { p_message_id: item.id, p_device: deviceHash });
     item.liked = true;
     item.likeCount = Number(res.likeCount) || (Number(item.likeCount) || 0) + 1;
-    renderList();
   } catch (err) {
     setStatus(els.listStatus, errorText(err.code), 'err');
+  } finally {
+    item.liking = false;
+    renderList();
   }
 }
 
@@ -330,6 +381,7 @@ async function reportMessage(item) {
   const ok = window.confirm('确定举报这条留言吗？举报后会进入人工审核，被举报满 3 次的留言会先隐藏。');
   if (!ok) return;
   try {
+    const deviceHash = await getDeviceHash();
     const res = await api('lp_report', {
       p_message_id: item.id,
       p_device: deviceHash,
@@ -352,14 +404,17 @@ async function reportMessage(item) {
   }
 }
 
-async function loadMessages({ append = false } = {}) {
-  if (state.loading) return;
+async function loadMessages({ append = false, force = false } = {}) {
+  if (state.loading && !force) return;
+  const seq = ++state.listSeq;
   state.loading = true;
   els.more.disabled = true;
   if (!append) setStatus(els.listStatus, '正在加载留言…');
   try {
+    const deviceHash = await getDeviceHash();
     const offset = append ? state.items.length : 0;
     const res = await api('lp_list_messages', { p_limit: PAGE_SIZE, p_offset: offset, p_device: deviceHash });
+    if (seq !== state.listSeq) return;
     const incoming = Array.isArray(res.items) ? res.items : [];
     state.total = Number(res.total) || 0;
     if (append) {
@@ -373,12 +428,15 @@ async function loadMessages({ append = false } = {}) {
     renderSummary();
     renderList();
   } catch (err) {
+    if (seq !== state.listSeq) return;
     setStatus(els.listStatus, `留言没加载出来：${errorText(err.code)}`, 'err');
     if (!append) { els.empty.hidden = true; }
     if (state.items.length === 0) els.more.hidden = true;
   } finally {
-    state.loading = false;
-    els.more.disabled = false;
+    if (seq === state.listSeq) {
+      state.loading = false;
+      els.more.disabled = false;
+    }
   }
 }
 
@@ -416,6 +474,7 @@ els.form.addEventListener('submit', async (event) => {
   els.submit.textContent = '发送中…';
   setStatus(els.formStatus, '正在放进树洞…');
   try {
+    const deviceHash = await getDeviceHash();
     const res = await api('lp_post_message', {
       p_nickname: nickname,
       p_content: content,
@@ -426,7 +485,7 @@ els.form.addEventListener('submit', async (event) => {
     updateCount();
     if (res.messageCount !== undefined) state.summary.messageCount = Number(res.messageCount) || state.summary.messageCount + 1;
     setStatus(els.formStatus, '已放进树洞，现在所有访客都能看到；被举报会转入人工审核。', 'ok');
-    await loadMessages();
+    await loadMessages({ force: true });
   } catch (err) {
     setStatus(els.formStatus, errorText(err.code), 'err');
   } finally {

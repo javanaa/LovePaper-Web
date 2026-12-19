@@ -185,7 +185,9 @@ export function showMedia() {
     (peak?' · 最高 '+peak[0]+'（'+peak[1]+' 条）':'')
   const max=Math.max(...hours)
   $('#callHours').replaceChildren()
-  $('#callDetail').textContent=max?'记录最多的小时段为 '+hours.indexOf(max)+' 时，共 '+max+' 条':''
+  const callMsg=max?'记录最多的小时段为 '+hours.indexOf(max)+' 时，共 '+max+' 条':''
+  $('#callDetail').textContent=callMsg
+  $('#callDetail').dataset.defaultText=callMsg
   hours.forEach((n,h)=>{
     const b=document.createElement('button')
     b.style.height=(max?Math.max(4,n/max*100):4)+'%'
@@ -215,13 +217,18 @@ $('#wav').onchange=async e=>{
   $('#loadAudio').disabled=true
   const progress=n=>$('#audioState').textContent='正在核对文件头 '+n+' / '+media.voices.length
   progress(0)
-  const result=await measure(media.voices,files,progress,current.signal)
-  if(current.signal.aborted) return
-  measured=result
-  $('#loadAudio').disabled=false
-  $('#audioState').textContent='全文件已核对 '+result.length+' 条。仅统计同名唯一、文件头有效的 PCM WAV。'
-  showMedia()
-  document.dispatchEvent(new Event('audio-ready'))
+  try{
+    const result=await measure(media.voices,files,progress,current.signal)
+    if(current.signal.aborted) return
+    measured=result
+    $('#audioState').textContent='全文件已核对 '+result.length+' 条。仅统计同名唯一、文件头有效的 PCM WAV。'
+    showMedia()
+    document.dispatchEvent(new Event('audio-ready'))
+  }catch{
+    if(!current.signal.aborted) $('#audioState').textContent='音频文件头读取失败，请重新选择对应的 audio 文件夹。'
+  }finally{
+    if(controller===current) $('#loadAudio').disabled=false
+  }
 }
 if(typeof document!=='undefined'){
   document.addEventListener('colors-change',()=>{

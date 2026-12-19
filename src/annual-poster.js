@@ -4,6 +4,7 @@ import {habitDetails} from './habits.js'
 import {combine} from './distribution.js'
 import {download} from './draft.js'
 import {normalizeSideLabels,getSideLabels,EXPORT_FONT_STACKS as FONT_STACKS,buildShareCardSVG} from './wrapped-core.js'
+import {evaluateBadges,getGlyphSpecs,summarizeParticipants} from './badges-core.js'
 
 const $=s=>document.querySelector(s)
 const fmt=n=>Number(n||0).toLocaleString('en-US')
@@ -172,7 +173,7 @@ export function computeAnnualStats({year,days,distribution,events,gap=60,media=n
   let peakMonth=1,peakMonthTotal=0
   for(const m of months) if(m.total>peakMonthTotal){peakMonthTotal=m.total;peakMonth=m.month}
 
-  const combined=distribution?combine(distribution,yearDays.map(([d])=>d)):{kinds:new Map(),hours:Array(24).fill(0),outgoing:0,unknown:0}
+  const combined=distribution?combine(distribution,yearDays.map(([d])=>d)):{authors:new Map(),kinds:new Map(),hours:Array(24).fill(0),outgoing:0,unknown:0}
   const system=combined.kinds.get('system')??0
   const personal=Math.max(0,total-system)
   const unknown=combined.unknown>0 || !personal
@@ -206,6 +207,7 @@ export function computeAnnualStats({year,days,distribution,events,gap=60,media=n
     kinds:combined.kinds,
     hours,peakHour,peakHourVal,nightTotal,
     rhythmData,habitData,
+    authors:combined.authors,
     voiceCount,callCount,voiceSeconds,voiceMeasuredCount:voiceItems.length
   }
 }
@@ -222,7 +224,8 @@ export function buildAnnualPosterSVG(stats,opts={}){
   const sections={
     split:opts.sections?.split!==false,
     rhythm:opts.sections?.rhythm!==false,
-    lexicon:opts.sections?.lexicon!==false
+    lexicon:opts.sections?.lexicon!==false,
+    badges:opts.sections?.badges===true
   }
 
   const titleLine=(opts.headline||'').trim()||'这一年，我们把日常写成了长信'
@@ -406,7 +409,9 @@ ${habitRightSvg}`
     const lTop=y+32
     const topWords=(wrapped?.words?.clouds?.[0]??[]).slice(0,6)
     const topEmojis=(wrapped?.words?.topEmojis??[]).slice(0,5)
-    const topTopics=(wrapped?.topics?.topics??[]).slice(0,3)
+    const allTopics=[...(wrapped?.topics?.topics??[])].sort((a,b)=>b.total-a.total)
+    const activeTopics=allTopics.filter(t=>t.total>0)
+    const topTopics=(activeTopics.length?activeTopics:allTopics).slice(0,3)
 
     let lexiconSvg=''
     if(topWords.length){
@@ -443,6 +448,61 @@ ${lexiconSvg}
 <text x="396" y="${lTop}" font-family="${dispFont}" font-size="15.5" fill="${theme.ink}">年度常用 Emoji</text>
 ${emojiSvg}`
     y=lTop+116
+    bodySvg+=`<line x1="48" y1="${y}" x2="672" y2="${y}" stroke="${theme.rule}"/>`
+  }
+
+  if(sections.badges){
+    const bTop=y+32
+    const authorCount=summarizeParticipants(stats.authors).authorCount||2
+    const allBadges=evaluateBadges({
+      rhythmData,
+      habitData,
+      overview:{
+        total,personal,outgoing,unknown:unknown?1:0,
+        activeDays,streak,peak:peakCount,
+        voiceCount,callCount,kinds,
+        from:firstDay,until:lastDay,authors:stats.authors
+      },
+      labels,
+      authorCount
+    })
+    const unlocked=allBadges.filter(b=>b.unlocked)
+    const curated=unlocked.slice(0,6)
+    const secTitle=authorCount>=3?'精选群聊互动印记':'精选互动印记'
+    const countCaption=allBadges.length?`已点亮 ${unlocked.length} / ${allBadges.length} 枚${unlocked.length>6?' · 精选 6 枚':''}`:'暂无印记'
+    bodySvg+=`
+<text x="48" y="${bTop}" font-family="${dispFont}" font-size="15.5" fill="${theme.ink}">${esc(secTitle)}</text>
+<text x="672" y="${bTop}" text-anchor="end" font-size="11.5" fill="${theme.muted}">${esc(countCaption)}</text>`
+    if(curated.length){
+      const colorMap={blue,rose,ink:theme.ink}
+      const cols=3,gap=14,cardW=Math.floor((624-gap*(cols-1))/cols),cardH=66
+      curated.forEach((aw,idx)=>{
+        const col=idx%cols,row=Math.floor(idx/cols)
+        const cx=48+col*(cardW+gap),cy=bTop+18+row*(cardH+12)
+        const c=colorMap[aw.color]||theme.accent
+        const glyphParts=getGlyphSpecs(aw.glyph).map(([tag,attrs])=>{
+          const attrStr=Object.entries(attrs).map(([k,v])=>`${k}="${esc(v)}"`).join(' ')
+          return `<${tag} ${attrStr} fill="none" stroke="${c}" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"/>`
+        }).join('')
+        const titleTxt=clipByUnits(aw.displayTitle,10.2)
+        const metricTxt=clipByUnits(aw.metric,13.5)
+        bodySvg+=`
+<rect x="${cx}" y="${cy}" width="${cardW}" height="${cardH}" rx="8" fill="${theme.surface}" stroke="${theme.rule}"/>
+<g transform="translate(${cx+9},${cy+17}) scale(0.86)">
+<circle cx="18" cy="18" r="15.5" fill="none" stroke="${c}" stroke-width="1.35" opacity="0.48"/>
+<circle cx="18" cy="18" r="12" fill="none" stroke="${c}" stroke-width="0.85" opacity="0.24"/>
+${glyphParts}
+</g>
+<text x="${cx+46}" y="${cy+23}" font-size="9.5" fill="${theme.accent}">${esc(clipByUnits(aw.kicker,7))}</text>
+<text x="${cx+46}" y="${cy+40}" font-family="${dispFont}" font-size="${fitFontSize(titleTxt,12,cardW-54,9.8)}" font-weight="600" fill="${theme.ink}">${esc(titleTxt)}</text>
+<text x="${cx+46}" y="${cy+55}" font-size="${fitFontSize(metricTxt,9.2,cardW-54,8.2)}" fill="${theme.muted}">${esc(metricTxt)}</text>`
+      })
+      const rows=Math.ceil(curated.length/cols)
+      y=bTop+18+rows*cardH+(rows-1)*12+22
+    }else{
+      bodySvg+=`<text x="48" y="${bTop+36}" font-size="12.5" fill="${theme.muted}">该年份记录较短，暂未点亮互动印记。</text>`
+      y=bTop+60
+    }
     bodySvg+=`<line x1="48" y1="${y}" x2="672" y2="${y}" stroke="${theme.rule}"/>`
   }
 
@@ -561,7 +621,8 @@ export function createAnnualPosterController({getContext,requestAnnual}){
       sections:{
         split:$('#posterSecSplit')?$('#posterSecSplit').checked:true,
         rhythm:$('#posterSecRhythm')?$('#posterSecRhythm').checked:true,
-        lexicon:$('#posterSecLexicon')?$('#posterSecLexicon').checked:true
+        lexicon:$('#posterSecLexicon')?$('#posterSecLexicon').checked:true,
+        badges:$('#posterSecBadges')?$('#posterSecBadges').checked:true
       },
       labels:getSideLabels(),
       wrapped
@@ -575,7 +636,30 @@ export function createAnnualPosterController({getContext,requestAnnual}){
     el.textContent=`${currentYear} 年刊版样 · ${w} × ${h} 基准 · 导出 ${w*scale} × ${h*scale} px`
   }
 
+  let generation=0,statsCache=null,renderTimer=null
+
+  function getStats(ctx,year){
+    if(statsCache && statsCache.year===year && statsCache.days===ctx.days && statsCache.distribution===ctx.distribution &&
+       statsCache.events===ctx.events && statsCache.gap===ctx.gap && statsCache.media===ctx.media && statsCache.measured===ctx.measured){
+      return statsCache.stats
+    }
+    const stats=computeAnnualStats({
+      year,
+      days:ctx.days,
+      distribution:ctx.distribution,
+      events:ctx.events,
+      gap:ctx.gap,
+      media:ctx.media,
+      measured:ctx.measured
+    })
+    statsCache={year,days:ctx.days,distribution:ctx.distribution,events:ctx.events,gap:ctx.gap,media:ctx.media,measured:ctx.measured,stats}
+    return stats
+  }
+
   function clear(){
+    generation++
+    clearTimeout(renderTimer);renderTimer=null
+    statsCache=null
     cache.clear()
     currentYear='';currentSVG=''
     const box=$('#annualPosterPanel')
@@ -590,15 +674,7 @@ export function createAnnualPosterController({getContext,requestAnnual}){
   function renderPoster(){
     const ctx=getContext()
     if(!ctx?.days?.length || !currentYear) return
-    const stats=computeAnnualStats({
-      year:currentYear,
-      days:ctx.days,
-      distribution:ctx.distribution,
-      events:ctx.events,
-      gap:ctx.gap,
-      media:ctx.media,
-      measured:ctx.measured
-    })
+    const stats=getStats(ctx,currentYear)
     const wrapped=cache.get(currentYear)??null
     const opts=readOptions(wrapped)
     currentSVG=buildAnnualPosterSVG(stats,opts)
@@ -614,18 +690,28 @@ export function createAnnualPosterController({getContext,requestAnnual}){
     updateSpecCaption(currentSVG,opts.scale)
   }
 
+  function scheduleRenderPoster(){
+    clearTimeout(renderTimer)
+    renderTimer=setTimeout(()=>{renderTimer=null;renderPoster()},100)
+  }
+
   function selectYear(year){
     currentYear=year
     if($('#posterYearSelect')) $('#posterYearSelect').value=year
     renderPoster()
     if(!cache.has(year) && requestAnnual){
+      const gen=generation
       if($('#annualPosterStatus')) $('#annualPosterStatus').textContent=`正在整理 ${year} 年的高频词与常用表情…`
       requestAnnual(year,data=>{
+        if(gen!==generation) return
         cache.set(year,data||{})
         if(currentYear===year){
           renderPoster()
           if($('#annualPosterStatus')) $('#annualPosterStatus').textContent=`${year} 年度回忆海报已就绪，可随时微调版式或一键导出。`
         }
+      },()=>{
+        if(gen!==generation || currentYear!==year) return
+        if($('#annualPosterStatus')) $('#annualPosterStatus').textContent=`${year} 年高频词统计暂未完成，当前展示基础年度数据，可切换年份重试。`
       })
     }else if($('#annualPosterStatus')){
       $('#annualPosterStatus').textContent=`${year} 年度回忆海报已就绪，可随时微调版式或一键导出。`
@@ -671,7 +757,7 @@ export function createAnnualPosterController({getContext,requestAnnual}){
     if($('#posterHeadline')) $('#posterHeadline').value=''
     if($('#posterSignature')) $('#posterSignature').value=''
     if($('#posterDedication')) $('#posterDedication').value=''
-    for(const id of ['posterSecSplit','posterSecRhythm','posterSecLexicon']){
+    for(const id of ['posterSecSplit','posterSecRhythm','posterSecLexicon','posterSecBadges']){
       if($('#'+id)) $('#'+id).checked=true
     }
     $('.posterPreviewWrap')?.classList.remove('zoomed')
@@ -694,9 +780,10 @@ export function createAnnualPosterController({getContext,requestAnnual}){
     })
     $('#posterYearSelect')?.addEventListener('change',e=>selectYear(e.target.value))
     for(const id of ['posterHeadline','posterSignature','posterDedication']){
-      $('#'+id)?.addEventListener('input',renderPoster)
+      $('#'+id)?.addEventListener('input',scheduleRenderPoster)
+      $('#'+id)?.addEventListener('change',renderPoster)
     }
-    for(const id of ['posterFrame','posterFont','posterPalette','posterGlow','posterScale','posterSecSplit','posterSecRhythm','posterSecLexicon']){
+    for(const id of ['posterFrame','posterFont','posterPalette','posterGlow','posterScale','posterSecSplit','posterSecRhythm','posterSecLexicon','posterSecBadges']){
       $('#'+id)?.addEventListener('change',renderPoster)
     }
     for(const btn of document.querySelectorAll('[data-poster-theme]')){

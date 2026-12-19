@@ -263,7 +263,9 @@ ${hRows.map(([k,v1,v2],i)=>{
   slides.push({name:'05 心形词云',svg:slideShell(4,8,'WORDS WE SHARE','把生活的小词，拼成一颗心',period,cloudSvg,theme)})
 
   // 06 Topics & Top Emojis
-  const tList=(topics?.topics??[]).slice(0,5)
+  const allTopics=[...(topics?.topics??[])].sort((a,b)=>b.total-a.total)
+  const activeTopics=allTopics.filter(t=>t.total>0)
+  const tList=(activeTopics.length?activeTopics:allTopics).slice(0,5)
   const tMax=Math.max(1,...tList.map(t=>t.total))
   const emList=(words?.topEmojis??[]).slice(0,6)
   const s6=`

@@ -18,19 +18,20 @@ export async function probeCapabilities(){
     const res=await fetch('./api/capabilities',{cache:'no-store'})
     const ct=res.headers.get('content-type')||''
     if(!res.ok || !ct.includes('application/json')){
-      cachedCaps={backend:false,aiDecisions:false}
-    }else{
-      const data=await res.json().catch(()=>null)
-      cachedCaps={
-        backend:Boolean(data?.backend),
-        aiDecisions:Boolean(data?.backend && data?.aiDecisions)
-      }
+      aiEnabled=false
+      return {backend:false,aiDecisions:false}
     }
+    const data=await res.json().catch(()=>null)
+    cachedCaps={
+      backend:Boolean(data?.backend),
+      aiDecisions:Boolean(data?.backend && data?.aiDecisions)
+    }
+    aiEnabled=cachedCaps.aiDecisions
+    return cachedCaps
   }catch{
-    cachedCaps={backend:false,aiDecisions:false}
+    aiEnabled=false
+    return {backend:false,aiDecisions:false}
   }
-  aiEnabled=cachedCaps.aiDecisions
-  return cachedCaps
 }
 
 export function applyAiCapabilityUI(caps){

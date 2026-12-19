@@ -1,4 +1,4 @@
-import {track,topicBreakdown,trackSeries} from './phrases.js'
+import {track,topicBreakdown,topicHits,trackSeries} from './phrases.js'
 import {stories} from './stories.js'
 import {insights} from './insights.js'
 export function explore(messages,{from,until,options,term='',mode='summary',page=0,index}) {
@@ -41,10 +41,14 @@ export function explore(messages,{from,until,options,term='',mode='summary',page
     return [...counts].sort((a,b)=>b[1]-a[1]).slice(0,16)
   }
   const label=m=>m.kind==='system'?'系统':m.outgoing===true?'我':m.outgoing===false?'收到':'方向未知'
-  const snippet=m=>({kind:m.kind,index:m.index,at:m.at,label:label(m),body:m.kind==='text'?m.text:'['+m.kind+']'})
+  const snippet=m=>({kind:m.kind,index:m.index,at:m.at,outgoing:m.outgoing,label:label(m),body:m.kind==='text'?m.text:'['+m.kind+']'})
   if(mode==='trendRead'){
     const {count,hits}=track(rows,options,page)
     return {count,rows:hits.map(snippet)}
+  }
+  if(mode==='topicRead'){
+    const res=topicHits(rows,{name:options?.name||'',page,size:options?.size||12})
+    return {name:res.name,count:res.count,rows:res.rows.map(snippet)}
   }
   if(mode==='project'){
     const wanted=new Set(index)

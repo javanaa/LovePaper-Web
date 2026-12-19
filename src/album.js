@@ -1,4 +1,6 @@
 // Optional project files embed selected photos and source references only.
+import {formatChatSenderName} from './journal-core.js'
+import {getSideLabels} from './overview-view.js'
 const $=q=>document.querySelector(q)
 const cards=[]
 let generation=0,pending=0
@@ -265,6 +267,7 @@ export function appendAlbum(book,top){
   const stories=included.filter(c=>c.story).length
   const photos=included.reduce((n,c)=>n+(c.image?1:0)+(c.image2?1:0),0)
   $('#picked').textContent=cards.length?'当前选区含 '+quotes+' 条原文、'+photos+' 张照片、'+stories+' 个故事。条件不符暂不导出的条目为 '+(cards.length-included.length)+'。':''
+  const sideLabels=getSideLabels()
   let collection,packed=0
   for(const [i,card] of cards.entries()){
     const panel=$('#albumCards').children[i]
@@ -286,12 +289,16 @@ export function appendAlbum(book,top){
         book.append(collection)
       }
       const section=node('div')
+      section.className='storyEntry'
+      const indexTag=document.createElement('div')
+      indexTag.className='storyEntryMeta'
+      indexTag.textContent=`STORY ${String(packed+1).padStart(2,'0')} · ${card.story.when}`
       const heading=node('h2',String(++packed).padStart(2,'0')+'　'+(card.title.trim()||'小发现'))
       const body=node('p',card.caption.trim())
       body.className='personal'
-      const info=node('p',card.story.rule+' 来源 #'+card.story.ids.join('、#'))
+      const info=node('p',card.story.rule+' · 来源 #'+card.story.ids.join('、#'))
       info.className='caption'
-      section.append(heading,body,info)
+      section.append(indexTag,heading,body,info)
       collection.lastChild.before(section)
       continue
     }
@@ -311,21 +318,33 @@ export function appendAlbum(book,top){
       wrap.dataset.collage=mode
       const slotW=mode==='side'?78:162
       const slotH=mode==='side'?(card.row?82:118):(card.row?41:58)
-      wrap.append(
-        makeImageNode(card.image,slotW,slotH,'双拼纪念照片 1'),
-        makeImageNode(card.image2,slotW,slotH,'双拼纪念照片 2')
-      )
+      for(const [idx,im] of [card.image,card.image2].entries()){
+        const fig=node('figure')
+        fig.className='photoFrame'
+        fig.append(makeImageNode(im,slotW,slotH,`双拼纪念照片 ${idx+1}`))
+        wrap.append(fig)
+      }
       page.append(wrap)
     }else if(card.image){
-      page.append(makeImageNode(card.image,162,card.row?88:130,'用户选择的纪念照片'))
+      const fig=node('figure')
+      fig.className='photoFrame photoFrameSingle'
+      fig.append(makeImageNode(card.image,162,card.row?88:130,'用户选择的纪念照片'))
+      page.append(fig)
     }
     if(card.row){
       const m=card.row
+      const quote=node('blockquote')
+      quote.className='quoteBlock'
+      const mark=node('span','“')
+      mark.className='quoteGlyph'
+      mark.setAttribute('aria-hidden','true')
       const text=node('p',m.body)
       text.className='authored verbatim'
-      const source=node('p',date(m.at)+' · '+m.label+' · 源记录 #'+m.index)
-      source.className='caption'
-      page.append(text,source)
+      const senderLabel=formatChatSenderName(m,sideLabels)
+      const source=node('p',date(m.at)+' · '+senderLabel+' · 源记录 #'+m.index)
+      source.className='caption quoteSource'
+      quote.append(mark,text,source)
+      page.append(quote)
     }
     if(card.caption.trim()){
       const note=node('p',card.caption.trim())

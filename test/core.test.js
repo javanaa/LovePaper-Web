@@ -746,3 +746,301 @@ test('cloud-core: exact parametric heart containment, symmetric lobe placement, 
     }
   }
 })
+
+test('badges-core: 42 unique badges, group anonymization, and real unlock rules', async () => {
+  const {
+    BADGE_CATALOG,
+    BADGE_CATEGORIES,
+    summarizeParticipants,
+    evaluateBadges,
+    getGlyphSpecs
+  } = await import('../src/badges-core.js')
+
+  assert.ok(BADGE_CATALOG.length>=40,'should define at least 40 badges')
+  assert.equal(BADGE_CATALOG.length,42)
+  assert.equal(new Set(BADGE_CATALOG.map(b=>b.id)).size,BADGE_CATALOG.length,'badge ids must be unique')
+  assert.equal(new Set(BADGE_CATALOG.map(b=>b.glyph)).size,BADGE_CATALOG.length,'badge glyphs must be unique')
+  assert.ok(BADGE_CATEGORIES.length>=7)
+  for(const def of BADGE_CATALOG){
+    assert.ok(getGlyphSpecs(def.glyph).length>=1,`glyph ${def.glyph} must have vector primitives`)
+  }
+
+  const grp=summarizeParticipants(new Map([
+    ['wxid_secret_1',120],
+    ['wxid_secret_2',90],
+    ['wxid_secret_3',60],
+    ['wxid_secret_4',40],
+    ['wxid_secret_5',30],
+    ['wxid_secret_6',20],
+    ['wxid_secret_7',15],
+    ['wxid_secret_8',5]
+  ]))
+  assert.equal(grp.isGroup,true)
+  assert.equal(grp.authorCount,8)
+  assert.equal(grp.members.length,6)
+  assert.equal(grp.extraCount,2)
+  assert.equal(grp.extraMessages,20)
+  assert.equal(grp.members[0].label,'成员 01')
+  assert.ok(!JSON.stringify(grp).includes('wxid_secret'),'must never leak raw participant ids')
+
+  const duo=summarizeParticipants(new Map([['me',50],['other',45]]))
+  assert.equal(duo.isGroup,false)
+  assert.equal(duo.authorCount,2)
+
+  const kinds=new Map([['text',250],['image',12],['voice',8],['emoji',15],['voip',2]])
+  const badges=evaluateBadges({
+    authorCount:5,
+    overview:{total:287,personal:287,outgoing:140,unknown:0,activeDays:35,streak:10,peak:42,voiceCount:8,callCount:2,kinds,from:'2025-09-01',until:'2025-11-30'},
+    habitData:{
+      sessions:24,longest:45,switches:60,median:45,
+      lastSender:[12,12],icebreakers:[2,1],followUps:[3,1],
+      replyCounts:[30,30],instantReplies:[15,12],instantRate:[50,40],replyAvg:[90,110],
+      nightMessages:[60,40],morningMessages:[55,20],monthlyInitiators:[{month:'2025-09'},{month:'2025-10'},{month:'2025-11'}]
+    }
+  })
+  assert.equal(badges.length,42)
+  const byId=Object.fromEntries(badges.map(b=>[b.id,b]))
+  assert.equal(byId.bond_users.unlocked,true)
+  assert.equal(byId.bond_orbit.unlocked,true)
+  assert.equal(byId.speed_bolt.unlocked,true)
+  assert.equal(byId.express_note.unlocked,true)
+  assert.equal(byId.milestone_trophy.unlocked,false,'streak 10 should not unlock 30-day streak badge')
+  assert.equal(byId.milestone_gem.unlocked,false,'287 messages should not unlock 1000-message badge')
+})
+
+test('phrases: expanded everyday topics (>=16) retain originals and match new groups', async () => {
+  const {topicGroups,topicBreakdown}=await import('../src/phrases.js')
+  assert.ok(topicGroups.length>=16,'should offer at least 16 everyday topics')
+  const t=Date.parse('2026-08-01T10:00:00+08:00')
+  const res=topicBreakdown([
+    {at:t,kind:'text',outgoing:true,text:'今天加班开会好累，下班去看看小猫'},
+    {at:t+1000,kind:'text',outgoing:false,text:'周末去看电影吧，顺便下单拆快递'}
+  ])
+  assert.equal(res.topics.length,topicGroups.length)
+  assert.equal(res.topics.find(x=>x.name==='工作与职场')?.total,1)
+  assert.equal(res.topics.find(x=>x.name==='宠物与可爱')?.total,1)
+  assert.equal(res.topics.find(x=>x.name==='影音与娱乐')?.total,1)
+  assert.equal(res.topics.find(x=>x.name==='购物与好物')?.total,1)
+})
+
+test('topicHits: exact keyword lookup, pagination, and unknown topic safety', async () => {
+  const {topicHits}=await import('../src/phrases.js')
+  const t=Date.parse('2026-08-02T10:00:00+08:00')
+  const rows=[
+    {index:1,at:t,kind:'text',outgoing:true,text:'今天的小猫真可爱'},
+    {index:2,at:t+1000,kind:'image',outgoing:false,text:'小猫'},
+    {index:3,at:t+2000,kind:'text',outgoing:false,text:'我也想去撸猫'},
+    {index:4,at:t+3000,kind:'text',outgoing:true,text:'明天去吃火锅'}
+  ]
+  const page0=topicHits(rows,{name:'宠物与可爱',page:0,size:1})
+  assert.equal(page0.count,2)
+  assert.deepEqual(page0.rows.map(r=>r.index),[1])
+  const page1=topicHits(rows,{name:'宠物与可爱',page:1,size:1})
+  assert.equal(page1.count,2)
+  assert.deepEqual(page1.rows.map(r=>r.index),[3])
+  const missing=topicHits(rows,{name:'不存在的话题'})
+  assert.equal(missing.count,0)
+  assert.deepEqual(missing.rows,[])
+})
+
+test('annual poster badge wall, journal badges label, and draft validation', async () => {
+  const {computeAnnualStats,buildAnnualPosterSVG}=await import('../src/annual-poster.js')
+  const {distribute}=await import('../src/distribution.js')
+  const {timeline}=await import('../src/habits.js')
+  const {mediaIndex}=await import('../src/audio.js')
+  const {describeSheetLabel}=await import('../src/journal-core.js')
+  const {validateDraft}=await import('../src/draft.js')
+
+  const t1=Date.parse('2025-10-01T23:30:00+08:00')
+  const msgs=[
+    {index:1,at:t1,kind:'text',outgoing:true,author:'id:A',text:'晚安呀'},
+    {index:2,at:t1+15000,kind:'text',outgoing:false,author:'id:B',text:'晚安'},
+    {index:3,at:t1+30000,kind:'text',outgoing:true,author:'id:C',text:'大家早点睡'},
+    {index:4,at:t1+45000,kind:'voice',outgoing:false,author:'id:B',text:''}
+  ]
+  const dist=distribute(msgs)
+  const days=[['2025-10-01',4]]
+  const stats=computeAnnualStats({year:'2025',days,distribution:dist,events:timeline(msgs),gap:60,media:mediaIndex(msgs)})
+  assert.equal(stats.authors.size,3)
+
+  const withoutBadges=buildAnnualPosterSVG(stats,{sections:{badges:false}})
+  const withBadges=buildAnnualPosterSVG(stats,{sections:{badges:true}})
+  assert.ok(!withoutBadges.includes('精选群聊互动印记') && !withoutBadges.includes('精选互动印记'))
+  assert.ok(withBadges.includes('精选群聊互动印记'))
+  assert.ok(!withBadges.includes('NaN'))
+  const hWithout=Number(withoutBadges.match(/\bheight="(\d+)"/)?.[1]||0)
+  const hWith=Number(withBadges.match(/\bheight="(\d+)"/)?.[1]||0)
+  assert.ok(hWith>hWithout,'badge wall should expand poster SVG height dynamically')
+
+  assert.equal(describeSheetLabel({group:'badges'},3),'04 · 互动印记')
+
+  const baseDraft={
+    version:1,key:'abc',theme:'nature',headline:'测试',dedication:'',reflection:'',
+    from:'2025-10-01',until:'2025-10-02',gap:'60',expanded:true,withRhythm:false,withTypes:false,withBadges:true,
+    order:['main','badges','hours','rhythm','types','album'],
+    parts:[{id:0,visible:true,note:''},{id:1,visible:true,note:''},{id:2,visible:true,note:''}]
+  }
+  assert.equal(validateDraft(baseDraft,'abc').withBadges,true)
+  assert.throws(()=>validateDraft({...baseDraft,withBadges:'yes'},'abc'))
+  assert.equal(validateDraft({...baseDraft,order:['main','hours','rhythm','types','album']},'abc').order.length,5)
+})
+
+test('request-lanes: concurrent lanes never drop callbacks, same-lane supersedes, and scoped cancel isolates features',async()=>{
+  const {createLaneDispatcher}=await import('../src/request-lanes.js')
+  const lanes=createLaneDispatcher()
+  const events=[]
+
+  // Issue concurrent requests on distinct lanes (mirrors load() -> refreshLinked + openWrapped + poster 2025 + poster 2026 + search)
+  const idLinked=lanes.issue('linked',v=>events.push(['linked',v]),()=>events.push(['linked-fail']))
+  const idWrapped=lanes.issue('wrapped',v=>events.push(['wrapped',v]),()=>events.push(['wrapped-fail']))
+  const idAnnual25=lanes.issue('annual:2025',v=>events.push(['2025',v]),()=>events.push(['2025-fail']))
+  const idAnnual26=lanes.issue('annual:2026',v=>events.push(['2026',v]),()=>events.push(['2026-fail']))
+  const idSearch1=lanes.issue('search',v=>events.push(['search1',v]),()=>events.push(['search1-fail']))
+
+  assert.equal(lanes.size(),5)
+
+  // Supersede same lane: search2 replaces search1 so search1's late response is ignored
+  const idSearch2=lanes.issue('search',v=>events.push(['search2',v]),()=>events.push(['search2-fail']))
+  assert.equal(lanes.size(),5)
+  assert.equal(lanes.resolve(idSearch1,'stale'),false)
+  assert.equal(lanes.resolve(idSearch2,'fresh'),true)
+
+  // Cancelling 'search' must never cancel 'linked', 'wrapped', or 'annual:*'
+  const idSearch3=lanes.issue('search',v=>events.push(['search3',v]),()=>events.push(['search3-fail']))
+  assert.equal(lanes.cancelLane('search'),true)
+  assert.equal(lanes.resolve(idSearch3,'cancelled'),false)
+
+  // Out-of-order completion on remaining concurrent lanes ALL succeed
+  assert.equal(lanes.resolve(idAnnual26,'y26'),true)
+  assert.equal(lanes.resolve(idWrapped,'w'),true)
+  assert.equal(lanes.resolve(idLinked,'l'),true)
+  assert.equal(lanes.resolve(idAnnual25,'y25'),true)
+  assert.equal(lanes.size(),0)
+
+  assert.deepEqual(events,[
+    ['search2','fresh'],
+    ['2026','y26'],
+    ['wrapped','w'],
+    ['linked','l'],
+    ['2025','y25']
+  ])
+
+  // cancelAll({notify:true}) notifies all pending failure handlers (e.g. worker error / initFailed)
+  const errs=[]
+  lanes.issue('wrapped',()=>{},r=>errs.push(['w',r]))
+  lanes.issue('annual:2025',()=>{},r=>errs.push(['a',r]))
+  assert.equal(lanes.cancelAll({notify:true,reason:'worker-error'}),2)
+  assert.equal(lanes.size(),0)
+  assert.deepEqual(errs,[['w','worker-error'],['a','worker-error']])
+})
+
+test('static build includes request-lanes module and hashed entry matching source modules',async()=>{
+  const {buildStatic}=await import('../scripts/build-static.js')
+  const {mkdtempSync,readFileSync,rmSync}=await import('node:fs')
+  const {tmpdir}=await import('node:os')
+  const {join}=await import('node:path')
+  const dir=mkdtempSync(join(tmpdir(),'lovepaper-static-'))
+  try{
+    const built=buildStatic({outDir:dir})
+    const html=readFileSync(join(dir,'index.html'),'utf8')
+    const match=html.match(/src="\.\/(src-[a-f0-9]+)\/page\.js"/)
+    assert.ok(match,'index.html should reference hashed module directory')
+    const modDir=match[1]
+    assert.ok(built.files.includes(`${modDir}/request-lanes.js`))
+    assert.ok(built.files.includes('src/request-lanes.js'))
+    assert.ok(built.files.includes(`${modDir}/lookup.js`))
+    assert.ok(built.files.includes(`${modDir}/worker.js`))
+    assert.ok(built.files.includes(`${modDir}/archive.js`))
+    assert.ok(built.files.includes(`${modDir}/csv.js`))
+    assert.ok(built.files.includes('node_modules/fflate/esm/browser.js'))
+    assert.ok(built.files.includes('.nojekyll'))
+  }finally{
+    rmSync(dir,{recursive:true,force:true})
+  }
+})
+
+test('deployment manifests include every reachable ES module and worker from index.html and treehole.html',async()=>{
+  const {readFileSync,existsSync}=await import('node:fs')
+  const {dirname,resolve,relative}=await import('node:path')
+  const root=resolve('.')
+  const toRel=p=>relative(root,p).replace(/\\/g,'/')
+
+  const queue=[]
+  for(const html of ['index.html','treehole.html']){
+    const text=readFileSync(resolve(root,html),'utf8')
+    for(const m of text.matchAll(/<script[^>]+src="\.?\/?([^"?#]+\.js)"/g)){
+      queue.push(resolve(root,m[1]))
+    }
+  }
+  const visited=new Set()
+  const edgeRe=/(?:from\s*['"](\.[^'"]+)['"]|import\s*['"](\.[^'"]+)['"]|import\(\s*['"](\.[^'"]+)['"]\s*\)|new\s+URL\(\s*['"](\.[^'"]+)['"]\s*,\s*import\.meta\.url\s*\))/g
+  while(queue.length){
+    const file=queue.pop()
+    if(visited.has(file)) continue
+    assert.ok(existsSync(file),`reachable module missing on disk: ${toRel(file)}`)
+    visited.add(file)
+    const rel=toRel(file)
+    if(!rel.startsWith('src/')) continue
+    const code=readFileSync(file,'utf8')
+    for(const m of code.matchAll(edgeRe)){
+      const spec=m[1]||m[2]||m[3]||m[4]
+      if(!spec) continue
+      const next=resolve(dirname(file),spec)
+      if(next.endsWith('.js')) queue.push(next)
+    }
+  }
+
+  const reachable=[...visited].map(toRel).sort()
+  const reachableSrc=reachable.filter(f=>f.startsWith('src/'))
+  assert.ok(reachableSrc.length>=30,`expected >=30 reachable src modules, got ${reachableSrc.length}`)
+  assert.ok(reachable.includes('node_modules/fflate/esm/browser.js'),'archive dependency fflate should be reachable')
+
+  const {assets}=await import('../server.js')
+  const serverMissing=reachable.filter(f=>!assets.has('/'+f))
+  assert.deepEqual(serverMissing,[],'server.js assets allowlist is missing reachable modules')
+
+  const {buildStatic}=await import('../scripts/build-static.js')
+  const {mkdtempSync,rmSync}=await import('node:fs')
+  const {tmpdir}=await import('node:os')
+  const outDir=mkdtempSync(resolve(tmpdir(),'lovepaper-modules-'))
+  try{
+    const {files}=buildStatic({outDir})
+    const html=readFileSync(resolve(outDir,'index.html'),'utf8')
+    const modules=html.match(/src="\.\/(src-[0-9a-f]+)\/page\.js"/)[1]
+    for(const file of reachable){
+      const target=file.replace(/^src\//,modules+'/')
+      assert.ok(files.includes(target),'Missing deployed module: '+target)
+    }
+  }finally{
+    rmSync(outDir,{recursive:true,force:true})
+  }
+})
+
+test('timing and lifecycle guardrails stay intact across treehole, journal, client, and project',async()=>{
+  const {readFileSync}=await import('node:fs')
+  const treehole=readFileSync('src/treehole.js','utf8')
+  // No top-level await before module finishes evaluating
+  const topAwaitLines=treehole.split(/\r?\n/).filter(line=>/^await\s+/.test(line))
+  assert.deepEqual(topAwaitLines,[],'treehole.js must not use top-level await')
+  assert.match(treehole,/function resetBridge\(/)
+  assert.match(treehole,/function getDeviceHash\(/)
+  assert.match(treehole,/loadMessages\(\{\s*force:\s*true\s*\}\)/)
+  assert.match(treehole,/item\.liking/)
+
+  const journal=readFileSync('src/journal.js','utf8')
+  assert.match(journal,/if\(\$\('#studio'\)\?\.hidden\)\{dirty=true;return\}/)
+  assert.match(journal,/export function clearJournal\(\)\{[\s\S]*?dirty=false[\s\S]*?clearTimeout\(refreshTimer\)/)
+
+  const client=readFileSync('src/client.js','utf8')
+  assert.match(client,/let cancel,settled=false/)
+  assert.match(client,/worker\.terminate\(\)/)
+  assert.match(client,/cancel=\(\)=>finish\(reject/)
+
+  const project=readFileSync('src/project.js','utf8')
+  assert.match(project,/data\.id!==reqId/)
+  assert.match(project,/timeoutMs=30000/)
+  assert.match(project,/signal\?\.addEventListener\('abort'/)
+
+  const bridge=readFileSync('cloudbase/treehole-bridge/bridge.html','utf8')
+  assert.doesNotMatch(bridge,/postMessage\([^)]*,\s*['"]\*['"]\)/)
+})

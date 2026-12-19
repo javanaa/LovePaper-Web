@@ -1,9 +1,9 @@
-import {setupCharts,linkedRange,resetCharts} from './charts.js'
+import {setupCharts,linkedRange,resetCharts,resetAllViews} from './charts.js'
 import {journal,clearJournal,setSource} from './journal.js'
 import {setMedia,showMedia,getMediaSnapshot} from './media-view.js'
 import {clearTrack} from './phrase-view.js'
 import {clearStories} from './story-view.js'
-import {attach,hide,refreshLinked,requestWrapped,requestAnnual} from './explorer.js'
+import {attach,hide,cancelRangeQueries,refreshLinked,requestWrapped,requestAnnual} from './explorer.js'
 import {calendar,highlight} from './calendar.js'
 import {rhythm} from './rhythm.js'
 import {showRhythm} from './rhythm-view.js'
@@ -14,9 +14,10 @@ import {renderOverviewVisuals,renderDayEdgeAndHabits,getSideLabels} from './over
 import {setupWrapped,openWrapped,closeWrapped} from './wrapped.js'
 import {createAnnualPosterController} from './annual-poster.js'
 import {parseQuickChatText} from './csv.js'
+import {summarizeParticipants} from './badges-core.js'
 const $=s=>document.querySelector(s)
 const status=text=>$('#status').textContent=text
-let isDemo,needsReview,job,events,days=[],distribution=new Map(),pendingStudio=null
+let isDemo,needsReview,job,events,days=[],distribution=new Map(),lastAuthorCount=0
 const openFold=el=>{
   let node=el
   while(node){
@@ -74,7 +75,7 @@ function reset() {
   $('#hours').replaceChildren()
   $('#clock').textContent=''
   $('article').hidden=$('progress').hidden=$('#stop').hidden=true
-  for(const d of document.querySelectorAll('details.appleFold')) d.open=false
+  for(const d of document.querySelectorAll('details.appleFold')) d.open=d.hasAttribute('data-default-open')
   const countDetails=$('#counts')?.closest('details');if(countDetails) countDetails.open=false
   $('#bars').replaceChildren()
   for(const id of ['counts','audit','total','active','peak','kpiStreak','kpiVoice','kpiCalls','detail','split','types']) if($('#'+id)) $('#'+id).textContent=''
@@ -89,17 +90,24 @@ function range(a,b) {
   $('#until').value=b
   render()
 }
-function showHabits() {
+function resolvePageLabels(authorCount){
+  const raw=getSideLabels()
+  const customOther=Boolean($('#labelOther')?.value?.trim())
+  const other=(authorCount>=3&&!customOther)?`其他 ${authorCount-1} 人`:raw.other
+  return {me:raw.me,other}
+}
+function showHabits(authorCount=lastAuthorCount) {
   if(!events) return null
   const start=Date.parse($('#from').value+'T00:00:00+08:00')/1000
   const end=Date.parse($('#until').value+'T00:00:00+08:00')/1000+86400
   if(!(end>start)) { $('#habits').textContent='请选择有效日期'; return null }
   const h=habitDetails(events,Number($('#gap').value),start,end)
-  const {me}=getSideLabels()
+  const {me}=resolvePageLabels(authorCount)
   const meLead=me==='我'?'我先发':me+'先发'
+  const groupNote=authorCount>=3?` · 群聊模式（${authorCount} 人）`:''
   $('#habits').textContent=h.sessions?h.sessions+' 段 · 最长 '+h.longest+' 条'+
     (h.sentFirst===null?'':' · '+meLead+' '+h.sentFirst+' 段')+
-    (h.median===null?' · 暂无可核对的换人间隔':' · 换人 '+h.switches+' 次，间隔中位数 '+h.median+' 秒'):'没有非系统消息'
+    (h.median===null?' · 暂无可核对的换人间隔':' · 换人 '+h.switches+' 次，间隔中位数 '+h.median+' 秒')+groupNote:'没有非系统消息'
   return h
 }
 $('#gap').onchange=render
@@ -120,14 +128,21 @@ function calcStreak(rows){
 }
 function render() {
   const links=[$('#findings').hidden,$('#trackResult').hidden,$('#side').value,$('#topicVisual')?.hidden??true]
+  cancelRangeQueries()
   clearTrack()
   clearStories()
   hide()
   highlight($('#from').value,$('#until').value)
   linkedRange($('#from').value,$('#until').value)
-  const habitData=showHabits()
-  showMedia()
   const rows=selection()
+  const {hours,authors,kinds,outgoing,unknown}=combine(distribution,rows.map(([date])=>date))
+  const groupInfo=summarizeParticipants(authors)
+  lastAuthorCount=groupInfo.authorCount
+  document.documentElement.dataset.isGroup=groupInfo.isGroup?'yes':'no'
+  document.documentElement.dataset.groupCount=String(groupInfo.authorCount||0)
+  if($('#labelOther')) $('#labelOther').placeholder=groupInfo.isGroup?`默认：其他 ${groupInfo.authorCount-1} 人`:'默认：收到'
+  const habitData=showHabits(groupInfo.authorCount)
+  showMedia()
   const rhythmData=rows.length?rhythm(events,Date.parse($('#from').value)/1000-28800,Date.parse($('#until').value)/1000+57600):null
   showRhythm(rhythmData)
   const peak=rows.reduce((n,[,v])=>Math.max(n,v),0)
@@ -135,12 +150,13 @@ function render() {
   $('#total').textContent=totalCount.toLocaleString()
   $('#active').textContent=rows.length
   $('#peak').textContent=peak
-  $('#detail').textContent=rows.length?rows[0][0]+' — '+rows.at(-1)[0]:'所选日期没有可统计的消息'
-  const {hours,authors,kinds,outgoing,unknown}=combine(distribution,rows.map(([date])=>date))
+  const detailMsg=rows.length===1?'已筛选单日 '+rows[0][0]+' · '+rows[0][1]+' 条（点击右上角「全部」返回全部日期）':rows.length?rows[0][0]+' — '+rows.at(-1)[0]:'所选日期没有可统计的消息'
+  $('#detail').textContent=detailMsg
+  $('#detail').dataset.defaultText=detailMsg
   const system=kinds.get('system')??0
   const personal=totalCount-system
   const ratio=n=>personal?(100*n/personal).toFixed(1)+'%':'—'
-  const {me,other}=getSideLabels()
+  const {me,other}=resolvePageLabels(groupInfo.authorCount)
   const meOutLabel=me==='我'?'我发出':me
   $('#split').textContent='系统记录 '+system+' 条 · 非系统消息 '+personal+' 条'+
     (unknown?' · 仅按发送者分组，无法确定收发方向':personal?' · '+meOutLabel+' '+outgoing+'（'+ratio(outgoing)+'） · '+other+' '+(personal-outgoing)+'（'+ratio(personal-outgoing)+'）':'')
@@ -149,9 +165,9 @@ function render() {
   renderOverviewVisuals({
     total:totalCount,personal,outgoing,unknown,activeDays:rows.length,
     streak:calcStreak(rows),peak,voiceCount:kinds.get('voice')??0,callCount:kinds.get('voip')??0,
-    kinds,from:$('#from').value,until:$('#until').value
+    kinds,from:$('#from').value,until:$('#until').value,authors
   })
-  renderDayEdgeAndHabits({rhythmData,habitData,from:$('#from').value,until:$('#until').value})
+  renderDayEdgeAndHabits({rhythmData,habitData,from:$('#from').value,until:$('#until').value,authors})
   if($('#openWrapped')) $('#openWrapped').disabled=!rows.length
   if($('#annualPosterBtn')) $('#annualPosterBtn').disabled=!days.length
   annualPoster.refresh()
@@ -161,7 +177,9 @@ function render() {
   $('#counts').textContent=rows.length?list(authors)+' ｜ '+list(kinds):'无数据'
   const max=Math.max(...hours)
   $('#hours').replaceChildren()
-  $('#clock').textContent=max?'最活跃时段（并列取最早） '+hours.indexOf(max)+' 时 · '+max+' 条':'无数据'
+  const clockMsg=max?'最活跃时段（并列取最早） '+hours.indexOf(max)+' 时 · '+max+' 条':'无数据'
+  $('#clock').textContent=clockMsg
+  $('#clock').dataset.defaultText=clockMsg
   hours.forEach((n,h)=>{
     const button=document.createElement('button')
     button.title=h+' 时 · '+n+' 条'
@@ -173,13 +191,15 @@ function render() {
   })
   const bars=$('#bars')
   bars.replaceChildren()
+  bars.dataset.count=String(rows.length)
+  bars.dataset.few=rows.length<=12?'1':'0'
   for(const [date,count] of rows) {
     const bar=document.createElement('button')
     bar.dataset.date=date
     bar.title=date+' · '+count+' 条'
     bar.setAttribute('aria-label',bar.title)
     bar.style.height=Math.max(2,100*count/peak)+'%'
-    bar.onclick=()=>range(date,date)
+    bar.onclick=()=>{if(barsDragged){barsDragged=false;return}range(date,date)}
     bar.onfocus=bar.onmouseenter=()=>$('#detail').textContent=bar.title
     bars.append(bar)
   }
@@ -188,42 +208,57 @@ setupCharts(()=>days,range)
 setupWrapped(requestWrapped)
 annualPoster.setup()
 if($('#openWrapped')) $('#openWrapped').onclick=openWrapped
-let anchor
-$('#bars').onpointerdown=e=>{anchor=e.target.dataset.date}
-$('#bars').onpointercancel=()=>{anchor=null}
+let anchor,barsDragged=false
+$('#bars').onpointerdown=e=>{anchor=e.target.dataset.date;barsDragged=false}
+$('#bars').onpointercancel=()=>{anchor=null;barsDragged=false}
 $('#bars').onpointerup=e=>{
   const end=document.elementFromPoint(e.clientX,e.clientY)?.dataset.date
-  if(anchor && end && anchor!==end) range(...[anchor,end].sort())
+  if(anchor && end && anchor!==end){barsDragged=true;range(...[anchor,end].sort())}
   anchor=null
 }
+document.addEventListener('pointerup',e=>{if(!$('#bars')?.contains(e.target)) anchor=null})
+document.addEventListener('pointercancel',()=>{anchor=null;barsDragged=false})
+window.addEventListener('blur',()=>{anchor=null;barsDragged=false})
 document.addEventListener('audio-ready',()=>{
   const rows=selection()
   const {kinds,hours}=combine(distribution,rows.map(([d])=>d))
   journal(rows,kinds.get('system')??0,isDemo,needsReview,hours)
   annualPoster.refresh()
 })
-$('#reset').onclick=()=>range(days[0][0],days.at(-1)[0])
+$('#reset').onclick=()=>{if(!days.length) return;resetAllViews();range(days[0][0],days.at(-1)[0])}
 $('#from').onchange=$('#until').onchange=render
 $('#clear').onclick=reset
 $('#stop').onclick=()=>job?.cancel()
+let labelSyncTimer=null
 const syncLabels=()=>{
+  clearTimeout(labelSyncTimer)
+  labelSyncTimer=null
   savePrefs()
   if(!days.length && !events) return
-  showHabits()
   const rows=selection()
   const totalCount=rows.reduce((n,[,v])=>n+v,0)
-  const {kinds,outgoing,unknown}=combine(distribution,rows.map(([date])=>date))
+  const {authors,kinds,outgoing,unknown}=combine(distribution,rows.map(([date])=>date))
+  const groupInfo=summarizeParticipants(authors)
+  lastAuthorCount=groupInfo.authorCount
+  if($('#labelOther')) $('#labelOther').placeholder=groupInfo.isGroup?`默认：其他 ${groupInfo.authorCount-1} 人`:'默认：收到'
+  showHabits(groupInfo.authorCount)
   const system=kinds.get('system')??0
   const personal=totalCount-system
   const ratio=n=>personal?(100*n/personal).toFixed(1)+'%':'—'
-  const {me,other}=getSideLabels()
+  const {me,other}=resolvePageLabels(groupInfo.authorCount)
   const meOutLabel=me==='我'?'我发出':me
   $('#split').textContent='系统记录 '+system+' 条 · 非系统消息 '+personal+' 条'+
     (unknown?' · 仅按发送者分组，无法确定收发方向':personal?' · '+meOutLabel+' '+outgoing+'（'+ratio(outgoing)+'） · '+other+' '+(personal-outgoing)+'（'+ratio(personal-outgoing)+'）':'')
   document.dispatchEvent(new Event('labels-change'))
 }
-$('#labelMe')?.addEventListener('input',syncLabels)
-$('#labelOther')?.addEventListener('input',syncLabels)
+const scheduleSyncLabels=()=>{
+  clearTimeout(labelSyncTimer)
+  labelSyncTimer=setTimeout(syncLabels,140)
+}
+$('#labelMe')?.addEventListener('input',scheduleSyncLabels)
+$('#labelOther')?.addEventListener('input',scheduleSyncLabels)
+$('#labelMe')?.addEventListener('blur',syncLabels)
+$('#labelOther')?.addEventListener('blur',syncLabels)
 $('#resetLabels')?.addEventListener('click',()=>{
   if($('#labelMe')) $('#labelMe').value=''
   if($('#labelOther')) $('#labelOther').value=''
@@ -247,7 +282,11 @@ document.addEventListener('click',e=>{
   if(ctrl && !ctrl.closest('summary')) openFold(ctrl)
 },true)
 $('#choose').onclick=()=>$('#file').click()
-$('#file').onchange=e=>{if(e.target.files.length) load(e.target.files[0])}
+$('#file').onchange=e=>{
+  const picked=e.target.files?.[0]
+  e.target.value=''
+  if(picked) load(picked)
+}
 for(const type of ['dragover','dragleave','drop']) {
   $('#drop').addEventListener(type,e=>{
     e.preventDefault()
@@ -272,10 +311,7 @@ for(const link of document.querySelectorAll('.topNav a[href^="#"]')){
   link.addEventListener('click',()=>{section.open=true})
 }
 for(const btn of document.querySelectorAll('[data-launch-demo]')){
-  btn.addEventListener('click',()=>{
-    pendingStudio=btn.dataset.launchDemo||null
-    $('#demoRich')?.click()
-  })
+  btn.addEventListener('click',()=>loadRichDemo(btn.dataset.launchDemo||null))
 }
 {
   const stageTabs=[...document.querySelectorAll('.heroStageTab')]
@@ -297,10 +333,7 @@ for(const btn of document.querySelectorAll('[data-launch-demo]')){
       next.focus()
     })
   }
-  stageTry?.addEventListener('click',()=>{
-    pendingStudio=stageTry.dataset.stageTry||'poster'
-    $('#demoRich')?.click()
-  })
+  stageTry?.addEventListener('click',()=>loadRichDemo(stageTry.dataset.stageTry||'poster'))
 }
 if($('#footerCreatorBtn')) $('#footerCreatorBtn').onclick=()=>{
   const btn=$('#footerCreatorBtn'),drawer=$('#creatorDrawer')
@@ -310,8 +343,7 @@ if($('#footerCreatorBtn')) $('#footerCreatorBtn').onclick=()=>{
   btn.setAttribute('aria-expanded',String(show))
   if(show) drawer.scrollIntoView({behavior:'smooth',block:'nearest'})
 }
-if($('#aboutTryDemo')) $('#aboutTryDemo').onclick=()=>$('#demoRich')?.click()
-if($('#demoRich')) $('#demoRich').onclick=()=>{
+function loadRichDemo(targetStudio=null){
   const rows=[JSON.stringify({metadata:{application:'Moect',session:'rich-synthetic'}})]
   const base=1754006400 // 2025-08-01T00:00:00Z
   const phrasesMe=['早安宝宝，今天记得吃早饭 ☀️','哈哈太好笑了 😂😂','晚安，早点休息呀 🌙','吃饭了吗？我刚下班到家 🍚','想你了，周末一起去吃饭吧 ❤️','加油，辛苦了！记得喝水 💪','好呀，等我五分钟出门 🌸','在学习呢，论文快写完了 📖']
@@ -336,6 +368,49 @@ if($('#demoRich')) $('#demoRich').onclick=()=>{
         ...(text?{text}:{})
       }))
       t+=k===Math.floor(count/2)?3600+Math.floor(rnd()*5400):(rnd()<0.55?18+Math.floor(rnd()*38):120+Math.floor(rnd()*1000))
+    }
+  }
+  load(new Blob([rows.join('\n')]),true,null,targetStudio)
+}
+if($('#aboutTryDemo')) $('#aboutTryDemo').onclick=()=>loadRichDemo()
+if($('#demoRich')) $('#demoRich').onclick=()=>loadRichDemo()
+if($('#demoGroup')) $('#demoGroup').onclick=()=>{
+  const rows=[JSON.stringify({metadata:{application:'Moect',session:'group-synthetic'}})]
+  const base=1756684800 // 2025-09-01T00:00:00Z
+  const members=['me_01','friend_a','friend_b','friend_c']
+  const topics=[
+    '早安大家！今天天气不错☀️，准备出门跑步去',
+    '刚到公司加班开会，需求又改了一版有点累',
+    '晚上一起去吃火锅还是烤肉？我买了奶茶',
+    '周末打算去看电影或者刷剧，有没有好推荐',
+    '我刚下单了一个超好用的耳机，性价比不错',
+    '昨晚睡太晚了，今天一定要早点晚安休息',
+    '我家小猫今天特别可爱，拍了好多照片哈哈',
+    '下周三我们约个饭吧，先定一下时间和地点',
+    '朋友聚会笑死我了 😂，下次带你们一起去玩',
+    '心情有点小低落，幸好有大家听我吐槽抱抱'
+  ]
+  let seed=2025
+  const rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}
+  for(let day=0;day<90;day++){
+    if(day===22||day===58) continue
+    const count=6+Math.floor(rnd()*12)
+    let t=base+day*86400+(day%5===0?82800:28800)+Math.floor(rnd()*3600)
+    for(let k=0;k<count;k++){
+      const pick=rnd()
+      const idx=pick<0.32?0:pick<0.60?1:pick<0.82?2:3
+      const sender=members[idx]
+      const r=rnd()
+      const kind=r<0.74?'text':r<0.84?'emoji':r<0.92?'image':r<0.97?'voice':'voip'
+      const text=kind==='text'?topics[(day+k+Math.floor(rnd()*topics.length))%topics.length]:undefined
+      rows.push(JSON.stringify({
+        create_time:t,
+        is_sender:idx===0,
+        sender_wxid:sender,
+        kind,
+        ...(text?{text}:{})
+      }))
+      t+=k===Math.floor(count/2)?3600+Math.floor(rnd()*4200):(rnd()<0.5?20+Math.floor(rnd()*40):180+Math.floor(rnd()*900))
     }
   }
   load(new Blob([rows.join('\n')]),true)
@@ -392,7 +467,7 @@ $('#quickTextBuild')?.addEventListener('click',()=>{
   }
 })
 const labels={ZIP_LIMIT:'压缩包超出大小、数量或压缩率限制',MULTIPLE_FILES:'有多个候选文件，请在本地解压后单独选择',NO_CHAT_FILE:'未找到 JSON、JSONL 或 CSV',MULTIPLE_SESSIONS:'包含多个会话，请分别导出'}
-async function load(file,demo=false,presetLabels=null) {
+async function load(file,demo=false,presetLabels=null,targetStudio=null) {
   reset()
   if(presetLabels?.me && $('#labelMe')) $('#labelMe').value=presetLabels.me
   if(presetLabels?.other && $('#labelOther')) $('#labelOther').value=presetLabels.other
@@ -400,7 +475,7 @@ async function load(file,demo=false,presetLabels=null) {
   status('正在本地读取并核对…')
   $('progress').hidden=$('#stop').hidden=false
   $('progress').removeAttribute('value')
-  const current=job=importLocal(file,(read,size)=>{$('progress').value=read/size})
+  const current=job=importLocal(file,(read,size)=>{if(current===job && size>0) $('progress').value=read/size})
   try {
     const r=await current.result
     if(current!==job) return
@@ -422,13 +497,10 @@ async function load(file,demo=false,presetLabels=null) {
     $('#reset').disabled=!days.length
     if(days.length) $('#reset').click()
     else render()
-    const targetStudio=pendingStudio
-    pendingStudio=null
     if(targetStudio==='poster') $('#annualPosterBtn')?.click()
     else if(targetStudio==='wrapped') $('#openWrapped')?.click()
     else if(targetStudio==='journal') $('#print')?.click()
   } catch(e) {
-    pendingStudio=null
     if(current===job) status(e.name==='AbortError'?'已取消':labels[e.message]??'无法导入，请检查文件格式。'+e.message)
   } finally {
     if(current===job) {job=null; $('progress').hidden=$('#stop').hidden=true}

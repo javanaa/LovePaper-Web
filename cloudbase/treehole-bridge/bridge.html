@@ -49,7 +49,20 @@
 
   function announceReady() {
     if (window.parent && window.parent !== window) {
-      window.parent.postMessage({ source: 'lovepaper-treehole-bridge', kind: 'ready' }, '*');
+      var target = '';
+      try {
+        if (document.referrer) {
+          var refOrigin = new URL(document.referrer).origin;
+          if (allowed(refOrigin)) target = refOrigin;
+        }
+      } catch (e) {}
+      if (target) {
+        window.parent.postMessage({ source: 'lovepaper-treehole-bridge', kind: 'ready' }, target);
+      } else {
+        PARENT_ORIGINS.forEach(function (origin) {
+          window.parent.postMessage({ source: 'lovepaper-treehole-bridge', kind: 'ready' }, origin);
+        });
+      }
     }
   }
   if (document.readyState === 'complete') announceReady();
