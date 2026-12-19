@@ -517,7 +517,11 @@ test('static builder produces self-contained subpath-safe dist bundle',async()=>
     }
     assert.ok(!html.includes('headerStartBtn'))
     assert.ok(html.includes('id="choose"'))
-    assert.match(html,/<a class="guideBtn" href="https:\/\/[^"]+\/wechat-guide\/"/)
+    const source=readFileSync(new URL('../index.html',import.meta.url),'utf8')
+    const guideButton=/<a class="guideBtn" href="https:\/\/[^"]+\/wechat-guide\/"[^>]*>微信导出指南：国内下载与安装排障 ↗<\/a>/g
+    const buttons=source.match(guideButton)
+    assert.equal(buttons?.length,1)
+    assert.deepEqual(html.match(guideButton),buttons)
     assert.ok(html.includes('src="./'+entry+'"'))
     assert.ok(html.includes('href="./style.css?v='+modules.slice(4)+'"'))
     assert.equal(html.match(/name="lovepaper-mode"/g)?.length,1)

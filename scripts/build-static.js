@@ -27,20 +27,9 @@ export function buildStatic({rootDir=DEFAULT_ROOT,outDir=join(rootDir,'dist')}={
   }
   mkdirSync(join(target,'node_modules','fflate','esm'),{recursive:true})
 
-  let html=readFileSync(join(rootDir,'index.html'),'utf8')
-  html=html
+  const html=readFileSync(join(rootDir,'index.html'),'utf8')
     .replace(/<link rel="stylesheet" href="\.?\/style\.css">/,'<meta name="lovepaper-mode" content="static"><link rel="stylesheet" href="./style.css">')
 
-  const wechatGuideUrl='https://wyfnew1-d4gbbnjm857cdc658-1380331906.tcloudbaseapp.com/wechat-guide/'
-  // Point the WeChat export guide buttons to the domestic CloudBase guide page.
-  html=html.replace(
-    '<a class="guideBtn" href="https://github.com/mofan6/Moect/releases" target="_blank" rel="noopener noreferrer">前往 Moect Releases 下载页 ↗</a>',
-    `<a class="guideBtn" href="${wechatGuideUrl}" target="_blank" rel="noopener noreferrer">微信导出指南：国内下载与安装排障 ↗</a>`
-  )
-  html=html.replace(
-    '<a class="guideLink" href="https://github.com/mofan6/Moect/releases" target="_blank" rel="noopener noreferrer">Moect ↗</a>',
-    `<a class="guideLink" href="${wechatGuideUrl}" target="_blank" rel="noopener noreferrer">Moect 国内下载与指南 ↗</a>`
-  )
   writeFileSync(join(target,'index.html'),versionAssets(html),'utf8')
   copyFileSync(join(rootDir,'style.css'),join(target,'style.css'))
   const treehole=readFileSync(join(rootDir,'treehole.html'),'utf8')
