@@ -300,9 +300,9 @@ $('#popular').onclick=()=>{
   })
 }
 for(const b of document.querySelectorAll('[data-term]')) b.onclick=()=>search(b.dataset.term)
-export function requestWrapped(done,onFailure){
+export function requestWrapped(done,onFailure,lane='wrapped'){
   const options={keep:$('#keep')?.value||'',omit:$('#omit')?.value||'',filter:$('#filter')?.checked??true}
-  request('wrapped',done,undefined,options,undefined,undefined,onFailure,'wrapped')
+  request('wrapped',done,undefined,options,undefined,undefined,onFailure,lane)
 }
 export function requestAnnual(year,done,onFailure){
   const options={keep:$('#keep')?.value||'',omit:$('#omit')?.value||'',filter:$('#filter')?.checked??true}

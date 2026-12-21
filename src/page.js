@@ -31,7 +31,7 @@ const annualPoster=createAnnualPosterController({
   getContext:()=>{const {media,measured}=getMediaSnapshot();return {days,distribution,events,gap:Number($('#gap')?.value||60),media,measured}},
   requestAnnual
 })
-setJournalLoader(requestWrapped)
+setJournalLoader((done,fail)=>requestWrapped(done,fail,'journal'))
 const PREFS_KEY='lovepaper:prefs:v1'
 const HEX_COLOR=/^#[0-9a-fA-F]{6}$/
 function loadPrefs(){

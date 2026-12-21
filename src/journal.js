@@ -99,20 +99,27 @@ function getCurrentMemoryKey(){
 }
 function ensureMemoryData(){
   if(!annualLoader || $('#studio')?.hidden) return
-  if(!$('#withTypes')?.checked) return
   const key=getCurrentMemoryKey()
-  if(key===memoryKey && (memoryData || memoryLoading)) return
-  memoryKey=key
+  if(key!==memoryKey){
+    memoryData=null
+    memoryLoading=false
+    memoryKey=key
+    memoryReqSeq++
+  }
+  if(!$('#withTypes')?.checked) return
+  if(memoryData || memoryLoading) return
   memoryLoading=true
   const seq=++memoryReqSeq
   annualLoader(data=>{
     if(seq!==memoryReqSeq) return
     memoryLoading=false
     memoryData=data||null
-    if(!$('#studio')?.hidden && snapshot) refresh()
+    if(!memoryData){fit();return}
+    refresh()
   },()=>{
     if(seq!==memoryReqSeq) return
     memoryLoading=false
+    fit()
   })
 }
 const getKey=()=>keyPromise??=fingerprint(source)
@@ -902,7 +909,7 @@ $('#defaultColors').onclick=()=>{
   applyColors()
   refresh()
 }
-let dirty=false,refreshTimer=null
+let dirty=false,refreshTimer=null,exportingWord=false
 function refresh(){
   clearTimeout(refreshTimer)
   refreshTimer=null
@@ -926,10 +933,17 @@ function fit(){
   const overflow=[...paper.children].some(p=>p.scrollHeight>p.clientHeight+1 || p.scrollWidth>p.clientWidth+1)
   if(wasSingle) delete paper.dataset.measuring
   $('#paperFrame').style.height=Math.ceil(paper.offsetHeight*zoom)+'px'
-  $('#docx').disabled=overflow
+  // Figure 4 is computed in the background. Never export its loading text.
+  const pending=$('#withTypes').checked && annualLoader && !memoryData
+  const unavailable=overflow || Boolean(pending)
+  $('#docx').disabled=unavailable || exportingWord
+  $('#docx').textContent=exportingWord?'生成 Word 中…':pending && memoryLoading?'正在统计话题…':'导出 Word'
   $('#reflection').disabled=!$('#expanded').checked
   $('#fit').textContent=overflow?'有页面超出纸张，请缩短文字或隐藏章节。':'A4 · '+paper.children.length+' 页 · 含 '+included.quotes+' 条原文、'+included.photos+' 张照片、'+included.stories+' 个故事'
-  $('#export').disabled=overflow
+  if(pending) $('#fit').textContent=memoryLoading
+    ?'正在整理话题和词云，完成后即可导出 Word 和 PDF。'
+    :'话题统计失败，请返回分析后重试，或取消勾选话题页。'
+  $('#export').disabled=unavailable
 }
 function closeEditor(){
   $('#studio').hidden=true
@@ -1472,19 +1486,19 @@ $('#draftFile').onchange=async e=>{
   } catch(err) { $('#draftStatus').textContent=err instanceof SyntaxError?'无效的 JSON 草稿':err.message }
 }
 $('#docx').onclick=async()=>{
-  const btn=$('#docx')
-  const prevText=btn.textContent
-  btn.disabled=true
-  btn.textContent='生成 Word 中…'
+  exportingWord=true
+  fit()
   try{
     const blob=await makeWordAsync($('#journal'))
     download(blob,'LovePaper.docx')
   }catch{
-    $('#fit').textContent='Word 导出失败，请重试或改用打印 / 保存 PDF。'
-  }finally{
-    btn.textContent=prevText
+    exportingWord=false
     fit()
+    $('#fit').textContent='Word 导出失败，请重试或改用打印 / 保存 PDF。'
+    return
   }
+  exportingWord=false
+  fit()
 }
 
 let pendingProject,revision=0

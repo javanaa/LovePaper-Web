@@ -9,6 +9,13 @@ export async function checkPage(){
     }
     throw Error('page timeout')
   }
+  const until=async test=>{
+    for(let i=0;i<300;i++){
+      if(test()) return
+      await new Promise(resolve=>setTimeout(resolve,10))
+    }
+    throw Error('lookup timeout')
+  }
   $('#demo').click()
   await wait()
   if($('#active').textContent!=='30') throw Error('demo '+$('#status').textContent)
@@ -45,6 +52,9 @@ export async function checkPage(){
   if(!$('#print').disabled || $('#journal').textContent || $('#total').textContent!=='0') throw Error('empty start date')
   $('#reset').click()
   $('#print').click()
+  if(!$('#docx').disabled || !$('#export').disabled) throw Error('premature journal export')
+  await until(()=>!$('#docx').disabled && !$('#export').disabled)
+  if($('#journal').textContent.includes('正在计算各主题')) throw Error('unfinished journal')
   const change=(selector,value)=>{
     $(selector).value=value
     $(selector).dispatchEvent(new Event('input'))
@@ -144,13 +154,6 @@ export async function checkPage(){
   if($('#active').textContent!=='1') throw Error('day selection')
   if(!$('#counts').textContent.includes('text × 1') || $('#hours').children[8].title!=='8 时 · 1 条') throw Error('linked views')
   $('#reset').click()
-  const until=async test=>{
-    for(let i=0;i<300;i++){
-      if(test()) return
-      await new Promise(resolve=>setTimeout(resolve,10))
-    }
-    throw Error('lookup timeout')
-  }
   $('#gap').value='60'
   $('#gap').dispatchEvent(new Event('change'))
   change('#phraseWords','合成,样本')
