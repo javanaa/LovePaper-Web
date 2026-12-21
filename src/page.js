@@ -1,5 +1,5 @@
 import {setupCharts,linkedRange,resetCharts,resetAllViews} from './charts.js'
-import {journal,clearJournal,setSource} from './journal.js'
+import {journal,clearJournal,setSource,setJournalLoader} from './journal.js'
 import {setMedia,showMedia,getMediaSnapshot} from './media-view.js'
 import {clearTrack} from './phrase-view.js'
 import {clearStories} from './story-view.js'
@@ -31,6 +31,7 @@ const annualPoster=createAnnualPosterController({
   getContext:()=>{const {media,measured}=getMediaSnapshot();return {days,distribution,events,gap:Number($('#gap')?.value||60),media,measured}},
   requestAnnual
 })
+setJournalLoader(requestWrapped)
 const PREFS_KEY='lovepaper:prefs:v1'
 const HEX_COLOR=/^#[0-9a-fA-F]{6}$/
 function loadPrefs(){
@@ -264,6 +265,63 @@ $('#resetLabels')?.addEventListener('click',()=>{
   if($('#labelOther')) $('#labelOther').value=''
   syncLabels()
 })
+const analysisNav=document.querySelector('article > nav')
+const analysisLinks=analysisNav?[...analysisNav.querySelectorAll('a[href^="#"]')]:[]
+const backToTopBtn=$('#backToTop')
+let navSpyRaf=0
+let navClickLockUntil=0
+function setActiveNavLink(activeLink,{center=false}={}){
+  if(!activeLink) return
+  for(const a of analysisLinks){
+    if(a===activeLink) a.setAttribute('aria-current','location')
+    else a.removeAttribute('aria-current')
+  }
+  if(center && analysisNav && analysisNav.scrollWidth>analysisNav.clientWidth+4){
+    const targetLeft=activeLink.offsetLeft-(analysisNav.clientWidth-activeLink.offsetWidth)/2
+    analysisNav.scrollTo({left:Math.max(0,targetLeft),behavior:'smooth'})
+  }
+}
+function syncAnalysisNav(){
+  const article=$('article')
+  const visible=Boolean(article && !article.hidden)
+  if(backToTopBtn) backToTopBtn.hidden=!visible || window.scrollY<420
+  if(!visible || !analysisLinks.length) return
+  for(const a of analysisLinks){
+    const target=document.querySelector(a.getAttribute('href'))
+    const hiddenPanel=!target || (target.hidden && !target.closest('details'))
+    a.hidden=hiddenPanel
+  }
+  if(Date.now()<navClickLockUntil) return
+  const anchorY=120
+  let current=analysisLinks.find(a=>!a.hidden)
+  for(const a of analysisLinks){
+    if(a.hidden) continue
+    const target=document.querySelector(a.getAttribute('href'))
+    if(!target) continue
+    const fold=target.closest('details.appleFold')
+    const el=fold && !fold.open ? fold : target
+    const top=el.getBoundingClientRect().top
+    if(top<=anchorY) current=a
+  }
+  if(current && current.getAttribute('aria-current')!=='location'){
+    setActiveNavLink(current,{center:true})
+  }
+}
+function scheduleNavSpy(){
+  if(navSpyRaf) return
+  navSpyRaf=requestAnimationFrame(()=>{
+    navSpyRaf=0
+    syncAnalysisNav()
+  })
+}
+window.addEventListener('scroll',scheduleNavSpy,{passive:true})
+window.addEventListener('resize',scheduleNavSpy,{passive:true})
+if(backToTopBtn){
+  backToTopBtn.addEventListener('click',()=>{
+    window.scrollTo({top:0,behavior:'smooth'})
+    setActiveNavLink(analysisLinks[0],{center:true})
+  })
+}
 for(const link of document.querySelectorAll('nav a')){
   link.addEventListener('click',e=>{
     const href=link.getAttribute('href')
@@ -272,10 +330,20 @@ for(const link of document.querySelectorAll('nav a')){
     if(!target) return
     e.preventDefault()
     openFold(target)
+    navClickLockUntil=Date.now()+650
     for(const a of document.querySelectorAll('nav a')) a.removeAttribute('aria-current')
     link.setAttribute('aria-current','location')
+    if(analysisLinks.includes(link)) setActiveNavLink(link,{center:true})
     target.scrollIntoView({behavior:'smooth',block:'start'})
   })
+}
+const articleEl=$('article')
+if(articleEl && typeof MutationObserver!=='undefined'){
+  new MutationObserver(scheduleNavSpy).observe(articleEl,{attributes:true,attributeFilter:['hidden'],subtree:false})
+}
+const rhythmPanelEl=$('#rhythmPanel')
+if(rhythmPanelEl && typeof MutationObserver!=='undefined'){
+  new MutationObserver(scheduleNavSpy).observe(rhythmPanelEl,{attributes:true,attributeFilter:['hidden']})
 }
 document.addEventListener('click',e=>{
   const ctrl=e.target?.closest?.('button,input,select,textarea')

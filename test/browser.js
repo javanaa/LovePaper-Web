@@ -27,7 +27,7 @@ const gate = Promise.withResolvers()
 const server = createServer(({url},res)=>{
   if (url==='/hold') { gate.promise.then(()=>res.end()); return }
   if (url==='/release') { gate.resolve(); res.end(); return }
-  res.setHeader('Content-Security-Policy',"default-src 'none'; img-src 'self' data:; style-src 'self'; worker-src 'self'; connect-src 'self'; script-src 'self' 'unsafe-inline'")
+  res.setHeader('Content-Security-Policy',"default-src 'none'; img-src 'self' data: blob:; style-src 'self'; worker-src 'self'; connect-src 'self'; script-src 'self' 'unsafe-inline'")
   res.setHeader('Content-Type',url==='/'?'text/html':url.endsWith('.css')?'text/css':'text/javascript')
   if (url!=='/' && !files.has(url)) res.statusCode=404
   res.end(url==='/'?page:files.get(url))

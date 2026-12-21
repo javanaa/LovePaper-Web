@@ -28,7 +28,7 @@ export function validateDraft(d,key) {
   if((d.coverStyle!==undefined&&!COVER_STYLES.includes(d.coverStyle))||
      (d.photoFrameStyle!==undefined&&!PHOTO_FRAME_STYLES.includes(d.photoFrameStyle))||
      (d.quoteDensity!==undefined&&!QUOTE_DENSITIES.includes(d.quoteDensity))) throw Error('装帧样式无效')
-  if((d.withTypes!==undefined && typeof d.withTypes!=='boolean') || (d.withRhythm!==undefined && typeof d.withRhythm!=='boolean') || (d.withBadges!==undefined && typeof d.withBadges!=='boolean') || !['nature','story','minimal','data'].includes(d.theme) ||
+  if((d.withTypes!==undefined && typeof d.withTypes!=='boolean') || (d.withRhythm!==undefined && typeof d.withRhythm!=='boolean') || (d.withBadges!==undefined && typeof d.withBadges!=='boolean') || (d.withColophon!==undefined && typeof d.withColophon!=='boolean') || (d.acknowledgement!==undefined && !valid(d.acknowledgement,2000)) || !['nature','story','minimal','data'].includes(d.theme) ||
       !valid(d.headline,20)||!valid(d.dedication,80)||!valid(d.reflection,12000)||
       !date(d.from)||!date(d.until)||d.from>d.until||
       !['30','60','120'].includes(d.gap)||typeof d.expanded!=='boolean'||

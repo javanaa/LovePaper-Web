@@ -1,15 +1,22 @@
 import {arrange,paginate} from './layout.js'
 import {applyColors} from './charts.js'
-import {rhythmPage} from './rhythm-view.js'
+import {getRhythmSnapshot} from './rhythm-view.js'
 import {pack,unpackProject,hydrate,validateProject} from './project.js'
 import {audioState,validateAudio,restoreAudio} from './media-view.js'
 import {appendAlbum,clearAlbum,albumState,replaceAlbum} from './album.js'
 import {fingerprint,validateDraft,download} from './draft.js'
-import {makeWord} from './word.js'
-import {getSideLabels,getBadgeState} from './overview-view.js'
+import {makeWordAsync} from './word.js'
+import {getSideLabels,getBadgeState,getVisualSnapshot} from './overview-view.js'
 import {renderBadgeGlyphSVG} from './badges-core.js'
 import {stepSpring,SPRING_PRESETS,moveGroupOrder} from './spring.js'
-import {normalizeStudioStyle,clampPageIndex,describeSheetLabel} from './journal-core.js'
+import {normalizeStudioStyle,formatTwoColumnTracks,clampPageIndex,describeSheetLabel,computeSwipeDirection} from './journal-core.js'
+import {
+  journalPalette,buildOverviewStatsRow,buildFig1OverviewSVG,
+  buildFig2TimeFingerprintSVG,buildFig3HabitsSVG,buildFig4MemorySVG,
+  buildPaperMeta,buildAbstractParagraph,buildSheet1Prose,
+  buildTimeAnalysisProse,buildHabitsAnalysisProse,buildMemoryAnalysisProse,
+  buildClosingSections,buildBackCoverCrestSVG,buildBackCoverData
+} from './journal-figures.js'
 const $=q=>document.querySelector(q)
 const fmt=n=>n.toLocaleString('en-US')
 function add(parent,tag,text,cls=''){
@@ -19,16 +26,98 @@ function add(parent,tag,text,cls=''){
   parent.append(item)
   return item
 }
+function mountSvg(parent,markup){
+  const wrap=document.createElement('div')
+  wrap.className='natureFigSvg'
+  try{
+    const doc=new DOMParser().parseFromString(markup,'image/svg+xml')
+    const el=doc.documentElement
+    if(el && el.nodeName.toLowerCase()==='svg'){
+      wrap.append(document.importNode(el,true))
+    }
+  }catch{}
+  parent.append(wrap)
+  return wrap
+}
+function addFigLegend(parent,figNum,title,detail,prefix='Fig.'){
+  const p=add(parent,'p','','natureFigLegend')
+  const b=document.createElement('strong')
+  b.className='natureFigTag'
+  b.textContent=`${prefix} ${figNum}｜${title}。`
+  p.append(b,document.createTextNode(detail))
+  return p
+}
+function addBookTable(parent,captionText,headers,rows){
+  const wrap=add(parent,'div','','natureTableWrap')
+  if(captionText) add(wrap,'p',captionText,'natureTableCap')
+  const table=document.createElement('table')
+  table.className='natureTable'
+  const thead=document.createElement('thead')
+  const thr=document.createElement('tr')
+  for(const h of headers) add(thr,'th',h)
+  thead.append(thr)
+  table.append(thead)
+  const tbody=document.createElement('tbody')
+  for(const r of rows){
+    const tr=document.createElement('tr')
+    r.forEach((cell,i)=>{
+      add(tr,'td',cell,i===0?'natureTdKey':i===1?'natureTdVal':'natureTdDesc')
+    })
+    tbody.append(tr)
+  }
+  table.append(tbody)
+  wrap.append(table)
+  return wrap
+}
+function makeRunningMast(meta,pageNumText){
+  const m=document.createElement('div')
+  m.className='mast natureRunningMast'
+  const left=add(m,'span','','natureRunLeft')
+  const b=add(left,'b','LovePaper')
+  b.className='natureRunMark'
+  add(left,'span',`  |  ${meta.volLine}  |  Conversation Monograph`,'natureRunMeta')
+  add(m,'span',`${meta.articleType}  /  ${pageNumText}`,'natureRunRight')
+  return m
+}
 let included={quotes:0,photos:0,stories:0}
 let snapshot,source,keyPromise,availableDates
+let annualLoader=null,memoryData=null,memoryKey='',memoryLoading=false,memoryReqSeq=0
+export function setJournalLoader(fn){
+  annualLoader=typeof fn==='function'?fn:null
+}
 export function setSource(file,dates=[]){
   availableDates=dates
   source=file
   keyPromise=null
+  memoryData=null
+  memoryKey=''
+  memoryLoading=false
+  memoryReqSeq++
+}
+function getCurrentMemoryKey(){
+  return `${$('#from')?.value||''}|${$('#until')?.value||''}|${source?.size||0}|${source?.name||''}`
+}
+function ensureMemoryData(){
+  if(!annualLoader || $('#studio')?.hidden) return
+  if(!$('#withTypes')?.checked) return
+  const key=getCurrentMemoryKey()
+  if(key===memoryKey && (memoryData || memoryLoading)) return
+  memoryKey=key
+  memoryLoading=true
+  const seq=++memoryReqSeq
+  annualLoader(data=>{
+    if(seq!==memoryReqSeq) return
+    memoryLoading=false
+    memoryData=data||null
+    if(!$('#studio')?.hidden && snapshot) refresh()
+  },()=>{
+    if(seq!==memoryReqSeq) return
+    memoryLoading=false
+  })
 }
 const getKey=()=>keyPromise??=fingerprint(source)
 const original=['时间分布','峰值日期','通话与语音']
-const pageNames={main:'标题与正文',hours:'交流节奏',rhythm:'星期与小时',types:'消息形式',badges:'互动印记',album:'故事与相册'}
+const pageNames={main:'卷首总览（Fig. 1）',hours:'时间指纹（Fig. 2）',rhythm:'交流习惯（Fig. 3）',types:'话题记忆（Fig. 4）',badges:'印记图版（Fig. 5）',album:'原话、照片与故事'}
 const expandedGroups=new Set()
 function makeActionSpan(cls,text,label,handler){
   const el=document.createElement('span')
@@ -82,7 +171,7 @@ function pinTopSvg(){
   svg.append(path)
   return svg
 }
-let activePageIndex=0,singlePageMode=false
+let activePageIndex=0,singlePageMode=false,userPickedViewMode=false
 function syncJournalPager(){
   const book=$('#journal')
   const pager=$('#journalPager')
@@ -230,7 +319,7 @@ function buildGroupDetails(key){
     sel.setAttribute('aria-label','快速切换正文布局')
     sel.add(new Option('单栏','1'))
     sel.add(new Option('双栏','2'))
-    sel.value=$('#columns')?.value||'1'
+    sel.value=$('#columns')?.value||'2'
     sel.onchange=()=>{
       $('#columns').value=sel.value
       refresh()
@@ -241,7 +330,7 @@ function buildGroupDetails(key){
     })
     wrap.append(field,meta,jump)
     wrap._sync=()=>{
-      sel.value=$('#columns')?.value||'1'
+      sel.value=$('#columns')?.value||'2'
       const lines=[...$('#sections').children]
       const on=lines.filter(el=>el.querySelector('input')?.checked).length
       meta.textContent=`已启用 ${on} / ${lines.length} 个章节`
@@ -256,7 +345,7 @@ function buildGroupDetails(key){
       $('#expanded').checked=chk.checked
       refresh()
     }
-    toggle.append(chk,'显示交流节奏页')
+    toggle.append(chk,'显示时间指纹页（Fig. 2）')
     const jump=makeActionSpan('pageOrderJump','编辑后记 ↓','跳转到后记输入框',()=>{
       $('#reflection')?.scrollIntoView({behavior:'smooth',block:'center'})
       $('#reflection')?.focus({preventScroll:true})
@@ -265,58 +354,59 @@ function buildGroupDetails(key){
     wrap._sync=()=>{
       chk.checked=$('#expanded')?.checked??false
       const chars=$('#reflection')?.value.trim().length||0
-      meta.textContent=chars?`后记已写 ${chars} 字`:'尚未填写后记'
+      meta.textContent=chars?`后记已写 ${chars} 字`:'热力图 · 玫瑰图 · 日历'
     }
   }else if(key==='rhythm'){
     const toggle=document.createElement('label')
     toggle.className='pageOrderInlineCheck'
     const chk=document.createElement('input')
     chk.type='checkbox'
-    chk.checked=$('#withRhythm')?.checked??false
+    chk.checked=$('#withRhythm')?.checked??true
     chk.onchange=()=>{
       $('#withRhythm').checked=chk.checked
       refresh()
     }
-    toggle.append(chk,'包含「一周里的每个小时」页')
+    toggle.append(chk,'显示交流习惯页（Fig. 3）')
     wrap.append(toggle,meta)
     wrap._sync=()=>{
       chk.checked=$('#withRhythm')?.checked??false
-      meta.textContent=chk.checked?'已随选区生成独立图表页':'勾选后附加到纪念刊'
+      meta.textContent=chk.checked?'小时趋势 · 星期 · 占比 · 指标表':'勾选后加入专刊'
     }
   }else if(key==='types'){
     const toggle=document.createElement('label')
     toggle.className='pageOrderInlineCheck'
     const chk=document.createElement('input')
     chk.type='checkbox'
-    chk.checked=$('#withTypes')?.checked??false
+    chk.checked=$('#withTypes')?.checked??true
     chk.onchange=()=>{
       $('#withTypes').checked=chk.checked
+      if(chk.checked) ensureMemoryData()
       refresh()
     }
-    toggle.append(chk,'包含「消息的不同形式」页')
+    toggle.append(chk,'显示话题记忆页（Fig. 4）')
     wrap.append(toggle,meta)
     wrap._sync=()=>{
       chk.checked=$('#withTypes')?.checked??false
-      meta.textContent=chk.checked?'已随选区统计消息构成':'勾选后附加到纪念刊'
+      meta.textContent=chk.checked?'词云 · Top 10 话题 · 常用表情':'勾选后加入专刊'
     }
   }else if(key==='badges'){
     const toggle=document.createElement('label')
     toggle.className='pageOrderInlineCheck'
     const chk=document.createElement('input')
     chk.type='checkbox'
-    chk.checked=$('#withBadges')?.checked??false
+    chk.checked=$('#withBadges')?.checked??true
     chk.onchange=()=>{
       if($('#withBadges')) $('#withBadges').checked=chk.checked
       refresh()
     }
-    toggle.append(chk,'包含「互动印记墙」页')
+    toggle.append(chk,'显示互动印记页（Fig. 5）')
     wrap.append(toggle,meta)
     wrap._sync=()=>{
       chk.checked=$('#withBadges')?.checked??false
       const {unlocked,allBadges}=getBadgeState()
       meta.textContent=chk.checked
-        ?(allBadges.length?`已精选 ${Math.min(12,unlocked.length)} / ${unlocked.length} 枚已点亮印记`:'暂无印记数据')
-        :'勾选后附加到纪念刊'
+        ?(allBadges.length?`精选 ${Math.min(12,unlocked.length)} / ${unlocked.length} 枚已点亮印记`:'暂无印记数据')
+        :'勾选后加入专刊'
     }
   }else{
     const jump=makeActionSpan('pageOrderJump','管理纪念页 ↓','跳转到照片与摘录管理',()=>{
@@ -804,12 +894,6 @@ function createLine(title,i){
     }
     return line
 }
-$('#newBlock').onclick=()=>{
-  const ids=[...$('#sections').children].map(el=>Number(el.dataset.id))
-  if(ids.length>=43){$('#draftStatus').textContent='最多添加 40 个文字块';return}
-  createLine('我的章节',Math.max(...ids)+1).querySelector('.blockTitle').select()
-  refresh()
-}
 controls()
 $('#primary').oninput=$('#secondary').oninput=()=>{applyColors();refresh()}
 $('#defaultColors').onclick=()=>{
@@ -859,13 +943,19 @@ export function clearJournal(){
   dirty=false
   clearTimeout(refreshTimer)
   refreshTimer=null
+  memoryData=null
+  memoryKey=''
+  memoryLoading=false
+  memoryReqSeq++
   setSource(null)
   $('#draftStatus').textContent=''
   $('#reflection').value=''
+  if($('#acknowledgement')) $('#acknowledgement').value=''
   $('#expanded').checked=true
-  $('#withRhythm').checked=false
-  $('#withTypes').checked=false
-  if($('#withBadges')) $('#withBadges').checked=false
+  $('#withRhythm').checked=true
+  $('#withTypes').checked=true
+  if($('#withBadges')) $('#withBadges').checked=true
+  if($('#withColophon')) $('#withColophon').checked=true
   $('#journal').replaceChildren()
   $('#headline').value='有消息的那些天'
   $('#dedication').value=''
@@ -875,10 +965,11 @@ export function clearJournal(){
   if($('#coverStyle')) $('#coverStyle').value='classic'
   if($('#photoFrameStyle')) $('#photoFrameStyle').value='clean'
   if($('#quoteDensity')) $('#quoteDensity').value='editorial'
-  $('#columns').value='1'
+  $('#columns').value='2'
   $('#inset').value='18'
   $('#splitWidth').value='50'
   activePageIndex=0
+  userPickedViewMode=false
   setViewMode(false)
   syncJournalPager()
   expandedGroups.clear()
@@ -886,12 +977,16 @@ export function clearJournal(){
   controls()
 }
 export function journal(rows,system,demo,restricted,hours) {
-  $('#splitLabel').textContent=$('#splitWidth').value+'% / '+(100-Number($('#splitWidth').value))+'%'
+  const colTracks=formatTwoColumnTracks($('#splitWidth')?.value)
+  const isTwoCol=($('#columns')?.value||'2')==='2'
+  $('#splitLabel').textContent=isTwoCol?`${colTracks.leftPct}% / ${colTracks.rightPct}%`:'单栏模式'
+  if($('#splitWidth')) $('#splitWidth').disabled=!isTwoCol
   snapshot=[rows,system,demo,restricted,hours]
   $('#print').disabled=!rows.length
   if(!rows.length){dirty=false;$('#journal').replaceChildren();syncJournalPager();return}
   if($('#studio')?.hidden){dirty=true;return}
   dirty=false
+  ensureMemoryData()
   const book=$('#journal')
   book.replaceChildren()
   const from=$('#from').value,until=$('#until').value
@@ -907,139 +1002,385 @@ export function journal(rows,system,demo,restricted,hours) {
   book.dataset.cover=studioStyle.coverStyle
   book.dataset.frame=studioStyle.photoFrameStyle
   book.dataset.quoteDensity=studioStyle.quoteDensity
+  book.style.setProperty('--nature-col-left',colTracks.leftTrack)
+  book.style.setProperty('--nature-col-right',colTracks.rightTrack)
   book.dataset.view=singlePageMode?'single':'flow'
-  const page=add(book,'div','','sheet')
+
+  const {overview,edge}=getVisualSnapshot()
+  const {allBadges,unlocked,isGroup}=getBadgeState()
+  const authorCount=overview?.authors?.size||(isGroup?3:2)
+  const rhythmData=getRhythmSnapshot()||edge?.rhythmData||null
+  const habitData=edge?.habitData||null
+  const labels=getSideLabels()
+  const memWords=(memoryData?.words?.clouds?.[0]??[]).map(w=>({word:w.word,count:w.counts?.[0]??w.count??1}))
+  const memTopics=memoryData?.topics?.topics??[]
+  const memEmojis=memoryData?.words?.topEmojis??[]
+  const gapMin=$('#gap')?.value||'60'
+  const pal=journalPalette(
+    $('#theme')?.value||'nature',
+    $('#primary')?.value||'#356a90',
+    $('#secondary')?.value||'#b84969'
+  )
+  const meta=buildPaperMeta({
+    from,until,span,activeDays:rows.length,total,
+    isGroup,authorCount,demo,restricted,labels,
+    topics:memTopics,headline:$('#headline').value
+  })
+
+  // ---------- Sheet 1: Nature Article Front Page (Abstract + 2-Col Intro + Fig. 1) ----------
+  const page=add(book,'div','','sheet natureSheet natureFrontPage')
   page.dataset.group='main'
-  const top=add(page,'div','','mast')
+  const top=add(page,'div','','mast natureFrontMast')
   add(top,'b','LovePaper')
-  add(top,'span',demo?'合成样本':restricted?'待核对样张':'PERSONAL JOURNAL    /    01')
-  add(page,'p',from+'     /     '+until,'period')
-  add(page,'h1',$('#headline').value.trim()||'有消息的那些天')
+  add(top,'span',meta.articleType+'  /  01','natureArticleBadge')
+
+  const metaBar=add(page,'div','','natureMetaBar')
+  metaBar.dataset.layout='full'
+  add(metaBar,'span',meta.volLine,'natureMetaItem')
+  add(metaBar,'span','Archive ID: '+meta.archiveId,'natureMetaItem')
+  add(metaBar,'span',from+' — '+until,'natureMetaItem')
+
+  const titleEl=add(page,'h1',meta.title)
+  titleEl.dataset.layout='full'
+  const subEl=add(page,'p',meta.subtitle,'natureSubtitle')
+  subEl.dataset.layout='full'
+
+  const byline=add(page,'div','','natureByline')
+  byline.dataset.layout='full'
+  add(byline,'p',meta.authors,'natureAuthors')
+  add(byline,'p',meta.affiliation,'natureAffil')
   const note=$('#dedication').value.trim()
-  if(note) add(page,'p',note,'dedication')
-  add(page,'p','在这 '+fmt(span)+' 个自然日里，有 '+fmt(rows.length)+' 天留下了记录。'+
-    '除去 '+fmt(system)+' 条系统记录，导出中还有 '+fmt(total-system)+' 条消息。','lead')
-  const parts=original.map(()=>document.createElement('div'))
-  const chart=add(parts[0],'section','','figure')
-  add(chart,'h2','01　消息在时间里的分布')
-  const step=Math.ceil(span/64)
-  const bins=Array(Math.ceil(span/step)).fill(0)
-  for(const [day,n] of rows) bins[Math.floor((Date.parse(day)-Date.parse(from))/86400000/step)]+=n
-  const plot=add(chart,'div','','plot')
-  const peak=Math.max(...bins)
-  for(const v of bins) {
-    const bar=add(plot,'div','')
-    bar.style.height=v/peak*100+'%'
-    if(v===peak) bar.className='high'
+  if(note){
+    const ded=add(page,'p',note,'dedication')
+    ded.dataset.layout='full'
   }
-  const axis=add(chart,'div','','axis')
-  add(axis,'span',from)
-  add(axis,'span','最高一组 '+fmt(peak)+' 条')
-  add(axis,'span',until)
-  add(chart,'p','从选区首日开始，每 '+step+' 天一组，末组按实际天数计算。含系统记录。','caption')
-  add(parts[1],'h2','02　翻到 '+date)
-  add(parts[1],'p','这一天留下了 '+max+' 条记录，是选区内记录最多的一天。'+
-    '按有记录的日期计算，平均每天有 '+(total/rows.length).toFixed(1)+' 条。')
-  add(parts[2],'h2','03　留在语音里的时间')
-  add(parts[2],'p',$('#calls').textContent.replace('个有记录的日期','天有通话记录')+'。')
-  const voice=$('#voiceTime').textContent.split(' · ')
-  add(parts[2],'p',voice.length>2?voice[0]+'。'+voice.slice(2).join('，')+'。':voice[0]+'。')
-  let number=0
+
+  // Dedicated Nature Abstract Box (摘要)
+  const absBox=add(page,'section','','natureAbstractBox')
+  absBox.dataset.layout='full'
+  add(absBox,'div','ABSTRACT · 摘要','natureAbstractLabel')
+  add(absBox,'p',buildAbstractParagraph({
+    from,until,span,activeDays:rows.length,total,system,
+    overview,rhythmData,habitData,hours,
+    memoryWords:memWords,memoryTopics:memTopics,memoryEmojis:memEmojis,
+    labels,isGroup,authorCount,peakDate:date,peakCount:max
+  }),'natureAbstractText')
+
+  // Compact Nature summary metrics strip
+  const kpiItems=buildOverviewStatsRow(overview||{total,activeDays:rows.length,peak:max},habitData,rows)
+  const kpiRow=add(page,'div','','natureKpiStrip')
+  kpiRow.dataset.layout='full'
+  for(const item of kpiItems){
+    const cell=add(kpiRow,'div','','natureKpiCell')
+    add(cell,'span',item.label,'natureKpiLabel')
+    const val=add(cell,'strong',item.value,'natureKpiVal')
+    add(val,'small',item.unit,'natureKpiUnit')
+  }
+
+  // Dense 2-column academic opening prose (Introduction + Findings)
+  const s1Prose=buildSheet1Prose({
+    span,activeDays:rows.length,total,system,overview,
+    peakDate:date,peakCount:max,habitData,hours,labels,isGroup,authorCount,
+    callsText:$('#calls')?.textContent||'',
+    voiceText:$('#voiceTime')?.textContent||''
+  })
+  const twoCol1=add(page,'div','','natureTwoCol natureFrontCols')
+  twoCol1.dataset.layout='full'
+  const c1=add(twoCol1,'div','','natureCol')
+  add(c1,'h2',s1Prose.introTitle)
+  add(c1,'p',s1Prose.introText)
+  const c2=add(twoCol1,'div','','natureCol')
+  add(c2,'h2',s1Prose.findingsTitle)
+  add(c2,'p',s1Prose.findingsText)
+  add(c2,'p',s1Prose.compositionText)
+
+  // Embedded full-width Fig. 1 at lower portion of Page 1
+  const fig1Box=add(page,'section','','figure natureFigureBlock')
+  fig1Box.dataset.layout='full'
+  mountSvg(fig1Box,buildFig1OverviewSVG({rows,from,until,overview,labels,palette:pal}))
+  addFigLegend(fig1Box,1,'对话总览与构成',`a，${from} 至 ${until} 期间的每日消息量趋势（虚线为分组均值，重点色标示峰值）。b，参与者消息份额构成。c，各类消息形式的频次与占比。`)
+
+  // Render any user-authored notes/custom blocks cleanly below Fig. 1
+  const customParts=[]
+  let customNum=0
   for(const line of $('#sections').children){
     if(!line.querySelector('input').checked) continue
-    const part=parts[line.dataset.id]||document.createElement('div')
-    part.dataset.layout=line.querySelector('select').value
-    part.dataset.partId=String(line.dataset.id)
-    if(line.querySelector('.blockTitle')) add(part,'h2','00　'+(line.querySelector('.blockTitle').value||'我的章节'))
-    const title=part.querySelector('h2')
-    title.textContent=String(++number).padStart(2,'0')+title.textContent.slice(2)
-    const note=line.querySelector('textarea').value.trim()
-    if(note) add(part,'p',note,'authored')
-    page.append(part)
-  }
-  add(page,'footer','按 UTC+8 统计，峰值并列取最早。通话记录不代表接通，语音消息时长仅计已测音频。\nLovePaper     /     Every Message Tells a Story.')
-  if($('#expanded').checked){
-    const second=add(book,'div','','sheet')
-    second.dataset.group='hours'
-    const mast=top.cloneNode(true)
-    mast.lastChild.textContent=demo?'合成样本 · 02':restricted?'待核对样张 · 02':'PERSONAL JOURNAL    /    02'
-    second.append(mast)
-    add(second,'p',from+'     /     '+until,'period')
-    add(second,'h1','一天里的对话')
-    add(second,'p',$('#split').textContent,'lead')
-    const figure=add(second,'section','','figure')
-    add(figure,'h2','按小时看消息量')
-    const bars=add(figure,'div','','plot')
-    const high=Math.max(...hours)
-    for(const n of hours){
-      const bar=add(bars,'div','')
-      bar.style.height=n/high*100+'%'
-      if(n===high) bar.className='high'
+    const id=Number(line.dataset.id)
+    const nText=line.querySelector('textarea').value.trim()
+    const customTitle=line.querySelector('.blockTitle')?.value?.trim()
+    if(id>=3 || nText){
+      const part=document.createElement('div')
+      part.className='natureCustomNote'
+      part.dataset.layout=line.querySelector('select').value
+      part.dataset.partId=String(id)
+      const labelTitle=customTitle||original[id]||'编者补充'
+      add(part,'h2',`${String(++customNum).padStart(2,'0')}　${labelTitle}`)
+      if(nText) add(part,'p',nText,'authored')
+      customParts.push(part)
     }
-    const ticks=add(figure,'div','','axis')
-    for(const tick of ['00','06','12','18','23']) add(ticks,'span',tick)
-    const best=hours.flatMap((n,i)=>n===high?[String(i).padStart(2,'0')]:[])
-    add(figure,'p','按 UTC+8 汇总，含系统记录。'+best.join('、')+' 时的记录最多，每个峰值时段有 '+high+' 条。','caption')
-    add(second,'h2','相邻消息之间')
-    add(second,'p',$('#habits').textContent)
-    add(second,'p','排除系统记录。相邻消息间隔至少 '+$('#gap').value+' 分钟时另起一段。换人间隔不代表实际回复用时。','caption')
-    const body=$('#reflection').value.trim()
-    if(body){add(second,'h2','后记');add(second,'p',body,'authored')}
-    add(second,'footer','LovePaper     /     Every Message Tells a Story.')
   }
-  rhythmPage(book,top)
-  appendBadgesPage(book,top)
+  for(const part of customParts) page.append(part)
+
+  const kwRow=add(page,'div','','natureKeywordsRow')
+  kwRow.dataset.layout='full'
+  add(kwRow,'strong','关键词：')
+  add(kwRow,'span',meta.keywords.join(' · '))
+
+  add(page,'footer',`LovePaper · ${meta.volLine} · ${meta.archiveId} · 按北京时间（UTC+8）整理\nEvery Message Tells a Story.`)
+
+  // ---------- Sheet 2: Results I — Time Fingerprint (Fig. 2 + 2-Col Analysis + Table 1) ----------
+  if($('#expanded').checked){
+    const second=add(book,'div','','sheet natureSheet natureFigurePage')
+    second.dataset.group='hours'
+    second.append(makeRunningMast(meta,'02'))
+    add(second,'p','RESULTS I     ·     TEMPORAL ARCHITECTURE','period natureSecTag')
+    add(second,'h1','时间指纹与日历密度')
+
+    const fig2Box=add(second,'section','','figure natureFigureBlock')
+    mountSvg(fig2Box,buildFig2TimeFingerprintSVG({rhythmData,rows,from,until,labels,palette:pal}))
+    addFigLegend(fig2Box,2,'时间指纹与日历分布','a，星期 × 小时活跃热力图，颜色越深表示该时段累计消息越多。b，24 小时昼夜玫瑰图，径向按平方根缩放，内外环分别对应双方份额。c，选区内的每日密度日历，浅灰表示无记录日。')
+
+    const tProse=buildTimeAnalysisProse({rows,span,total,hours,rhythmData,overview,peakDate:date,peakCount:max})
+    const twoCol2=add(second,'div','','natureTwoCol')
+    const tc1=add(twoCol2,'div','','natureCol')
+    add(tc1,'h2','昼夜节律与周内特征')
+    add(tc1,'p',tProse.circadian)
+    add(tc1,'h2','日历连续性与峰值事件')
+    add(tc1,'p',tProse.calendar)
+    const tc2=add(twoCol2,'div','','natureCol')
+    addBookTable(tc2,'表 1｜时间分布关键指标',['指标','数值','补充说明'],tProse.tableRows)
+
+    const body=$('#reflection').value.trim()
+    if(body){
+      const refBox=add(second,'div','','natureReflection')
+      add(refBox,'h2','编者后记（Editor’s Note）')
+      add(refBox,'p',body,'authored')
+    }else{
+      const noteP=add(tc2,'p','注：日历与小时矩阵均严格依北京时间（UTC+8）聚合；无记录日不代表联系中断，亦可能反映线下相处或切换其他沟通方式。','natureSmallNote')
+      noteP.dataset.role='method-note'
+    }
+    add(second,'footer',`LovePaper · ${meta.volLine} · Results I (Fig. 2, Table 1)\nEvery Message Tells a Story.`)
+  }
+
+  // ---------- Sheet 3: Results II — Habits & Rhythm (Fig. 3 + 2-Col Analysis + Table 2) ----------
+  if($('#withRhythm')?.checked){
+    const third=add(book,'div','','sheet natureSheet natureFigurePage')
+    third.dataset.group='rhythm'
+    third.append(makeRunningMast(meta,'03'))
+    add(third,'p','RESULTS II     ·     CONVERSATIONAL DYNAMICS','period natureSecTag')
+    add(third,'h1','交流习惯与对话动力学')
+
+    const fig3Box=add(third,'section','','figure natureFigureBlock')
+    mountSvg(fig3Box,buildFig3HabitsSVG({rhythmData,hours,habitData,labels,palette:pal}))
+    addFigLegend(fig3Box,3,'交流习惯与节律面板','a，24 小时双线趋势对比。b，周一至周日分组柱状分布。c，按参与组统计的 100% 堆叠消息形式占比。d，按月统计的对话先发比例（虚线标示 50% 均衡线）。')
+
+    const hProse=buildHabitsAnalysisProse({habitData,rhythmData,gapMin,labels,isGroup})
+    const twoCol3=add(third,'div','','natureTwoCol')
+    const hc1=add(twoCol3,'div','','natureCol')
+    add(hc1,'h2','对话分段与响应节奏')
+    add(hc1,'p',hProse.dynamics)
+    add(hc1,'h2','消息载体偏好')
+    add(hc1,'p',hProse.formPreference)
+    const hc2=add(twoCol3,'div','','natureCol')
+    addBookTable(hc2,'表 2｜交流习惯与对话动力学统计',['指标','数值','口径说明'],hProse.tableRows)
+    add(third,'footer',`LovePaper · ${meta.volLine} · Results II (Fig. 3, Table 2)\nEvery Message Tells a Story.`)
+  }
+
+  // ---------- Sheet 4: Results III — Shared Memory, Words, Topics & Emojis (Fig. 4 + 2-Col + Table 3) ----------
+  if($('#withTypes')?.checked){
+    const fourth=add(book,'div','','sheet natureSheet natureFigurePage')
+    fourth.dataset.group='types'
+    fourth.append(makeRunningMast(meta,'04'))
+    add(fourth,'p','RESULTS III     ·     SHARED LEXICON & MEMORY','period natureSecTag')
+    add(fourth,'h1','共同记忆、高频语义与情感符号')
+
+    const fig4Box=add(fourth,'section','','figure natureFigureBlock')
+    mountSvg(fig4Box,buildFig4MemorySVG({words:memWords,topics:memTopics,emojis:memEmojis,labels,palette:pal}))
+    addFigLegend(fig4Box,4,'共同词汇、话题与表情面板',memoryLoading
+      ?'正在从当前选区提取高频词语、话题与表情数据，完成后自动刷新。'
+      :'a，选区内高频词云（字体大小按词频平方根缩放）。b，命中最高的 10 组预设常聊话题及双方占比。c，最常用的 Unicode 表情印记。')
+
+    const mProse=buildMemoryAnalysisProse({words:memWords,topics:memTopics,emojis:memEmojis,labels,loading:memoryLoading})
+    const twoCol4=add(fourth,'div','','natureTwoCol')
+    const mc1=add(twoCol4,'div','','natureCol')
+    add(mc1,'h2','高频词簇与主题结构')
+    add(mc1,'p',mProse.lexicon)
+    add(mc1,'h2','表情符号与语言温度')
+    add(mc1,'p',mProse.emojiNote)
+    const mc2=add(twoCol4,'div','','natureCol')
+    if(mProse.topicTableRows.length){
+      addBookTable(mc2,'表 3｜高频常聊话题明细（Top 6）',['话题','命中','双方构成'],mProse.topicTableRows)
+    }else{
+      add(mc2,'h2','话题统计说明')
+      add(mc2,'p',memoryLoading?'正在计算各主题命中分布…':'当前选区文本较短或未命中预设话题关键词，词表仍可在分析页自定义筛选词继续探索。','natureSmallNote')
+    }
+    add(fourth,'footer',`LovePaper · ${meta.volLine} · Results III (Fig. 4, Table 3)\nEvery Message Tells a Story.`)
+  }
+
+  // ---------- Sheet 5: Extended Data Fig. 1 + Methods + Discussion + Citation ----------
+  appendBadgesPage(book,meta,{from,until,gapMin,total,span,labels,isGroup,authorCount,allBadges,unlocked})
+
+  // ---------- Sheet 6+: Album, Stories, Quotes & Photos ----------
   included=appendAlbum(book,top)
+
+  // ---------- Final Sheet: Dedicated Back Cover & Acknowledgements ----------
+  appendBackCoverPage(book,meta,{
+    from,until,span,activeDays:rows.length,total,labels,isGroup,authorCount,
+    theme:$('#theme')?.value||'nature',palette:pal
+  })
+
+  if(singlePageMode) book.dataset.measuring='1'
   paginate(book)
+  if(singlePageMode) delete book.dataset.measuring
   syncPageOrderDetails()
   syncJournalPager()
   fit()
 }
-function appendBadgesPage(book,top){
+function appendBackCoverPage(book,meta,{from,until,span,activeDays,total,labels,isGroup,authorCount,theme,palette}){
+  if($('#withColophon') && !$('#withColophon').checked) return
+  const page=add(book,'div','','sheet natureSheet colophonPage')
+  page.dataset.group='colophon'
+  const m=document.createElement('div')
+  m.className='mast natureRunningMast'
+  const left=add(m,'span','','natureRunLeft')
+  const b=add(left,'b','LovePaper')
+  b.className='natureRunMark'
+  add(left,'span',`  |  ${meta.volLine}  |  Back Cover`,'natureRunMeta')
+  add(m,'span','BACK COVER & COLOPHON  /  06','natureRunRight')
+  page.append(m)
+
+  const figCount=1+($('#expanded')?.checked?1:0)+($('#withRhythm')?.checked?1:0)+($('#withTypes')?.checked?1:0)
+  const tblCount=($('#expanded')?.checked?1:0)+($('#withRhythm')?.checked?1:0)+($('#withTypes')?.checked?1:0)+($('#withBadges')?.checked?1:0)
+  const data=buildBackCoverData({
+    from,until,span,activeDays,total,labels,isGroup,authorCount,theme,
+    figureCount:figCount,tableCount:tblCount,
+    customNote:$('#acknowledgement')?.value||'',
+    archiveId:meta.archiveId,volLine:meta.volLine
+  })
+
+  const center=add(page,'div','','backCoverHero')
+  const crest=add(center,'div','','backCoverCrest')
+  try{
+    const doc=new DOMParser().parseFromString(buildBackCoverCrestSVG(palette),'image/svg+xml')
+    if(doc.documentElement?.nodeName.toLowerCase()==='svg') crest.append(document.importNode(doc.documentElement,true))
+  }catch{}
+  add(center,'p','ACKNOWLEDGEMENTS & COLOPHON','period natureSecTag backCoverCenter')
+  add(center,'h1','致谢与封底','backCoverTitle')
+  add(center,'p',data.acknowledgements,'backCoverLead'+(data.isCustom?' authored':''))
+  add(center,'p',`“${data.quote}”`,'backCoverQuote')
+
+  const two=add(page,'div','','natureTwoCol backCoverCols')
+  const c1=add(two,'div','','natureCol')
+  add(c1,'h2','致谢声明（Acknowledgements）')
+  add(c1,'p','本刊记录的一切文字、时间分布、话题印记与画面，均由读者所选定的原始对话整理而成。向每一个在日常里认真回应、愿意把普通一天说给彼此听的瞬间致谢。')
+  add(c1,'p','愿这本纸刊在未来的某一天被重新翻开时，仍能带回彼时的语气、季节与温度。')
+  const c2=add(two,'div','','natureCol')
+  addBookTable(c2,'出版与编印信息（Colophon）',['项目','记录'],data.colophonRows)
+
+  const sign=add(page,'div','','backCoverSign')
+  add(sign,'strong','LovePaper · Conversation Monograph')
+  add(sign,'span',`${meta.archiveId}  ·  ${from} — ${until}`)
+
+  add(page,'footer',`LovePaper · ${meta.volLine} · Back Cover & Acknowledgements\nEvery Message Tells a Story.`)
+}
+function appendBadgesPage(book,meta,{from,until,gapMin,total,span,labels,isGroup,authorCount,allBadges,unlocked}){
   if(!$('#withBadges')?.checked) return
-  const {allBadges,unlocked,isGroup,from,until}=getBadgeState()
   if(!allBadges.length) return
-  const page=add(book,'div','','sheet badgesPage')
+  const page=add(book,'div','','sheet natureSheet badgesPage')
   page.dataset.group='badges'
-  const mast=top.cloneNode(true)
-  mast.lastChild.textContent=mast.lastChild.textContent.replace(/\s*\/\s*01$/,'')+'  /  '+String(book.children.length+1).padStart(2,'0')
-  page.append(mast)
-  if(from && until) add(page,'p',from+'     /     '+until,'period')
-  add(page,'h1',isGroup?'群聊互动印记墙':'双人互动印记墙')
+  page.append(makeRunningMast(meta,String(book.children.length+1).padStart(2,'0')))
+  add(page,'p','EXTENDED DATA & DISCUSSION     ·     METHODS & CITATION','period natureSecTag')
+  add(page,'h1',isGroup?'互动印记、方法说明与讨论（群聊版）':'互动印记、方法说明与讨论')
   const curated=unlocked.slice(0,12)
   add(page,'p',unlocked.length
-    ?`在选区记录里，共点亮 ${unlocked.length} / ${allBadges.length} 枚互动印记。以下精选 ${curated.length} 枚收录成册，作为这段对话的轻巧纪念。`
-    :`当前选区暂未点亮互动印记（共 ${allBadges.length} 枚图鉴）。可放宽日期范围后再次生成。`,'lead')
+    ?`在选区记录里，共点亮 ${unlocked.length} / ${allBadges.length} 枚互动印记。以下精选 ${curated.length} 枚排成扩展数据图版，并附本刊统计口径与局限说明。`
+    :`当前选区暂未点亮互动印记（共 ${allBadges.length} 枚图鉴）。以下附本刊统计口径与局限说明。`,'lead')
   if(curated.length){
     const grid=add(page,'div','','journalBadgeGrid')
     const colorMap={blue:'#356a90',rose:'#a74662',ink:'#2d4540'}
     for(const aw of curated){
       const card=add(grid,'div','','journalBadgeCard')
       const emb=add(card,'div','','journalBadgeEmblem')
-      emb.append(renderBadgeGlyphSVG(aw.glyph,colorMap[aw.color]||'#2d4540',40))
+      emb.append(renderBadgeGlyphSVG(aw.glyph,colorMap[aw.color]||'#2d4540',30))
       const text=add(card,'div','','journalBadgeText')
       add(text,'span',aw.kicker,'journalBadgeKicker')
       add(text,'h3',aw.displayTitle)
       add(text,'p',aw.metric,'caption')
     }
+    addFigLegend(page,1,'精选互动印记图版',`基于选区内统计规则自动判定，收录前 ${curated.length} 枚已解锁徽章（总计点亮 ${unlocked.length} / ${allBadges.length} 枚）。`,'Extended Data Fig.')
+    if(unlocked.length>curated.length){
+      const extra=add(page,'p','','natureBadgeIndex')
+      const lbl=add(extra,'strong',`其余已解锁印记（+${unlocked.length-curated.length} 枚）：`)
+      lbl.className='natureInlineStrong'
+      extra.append(document.createTextNode(unlocked.slice(curated.length).map(aw=>aw.displayTitle).join(' · ')))
+    }
   }
-  add(page,'footer','每枚印记均基于本地统计自动判定，仅作交流习惯留念。\nLovePaper     /     Every Message Tells a Story.')
+
+  // Dense Nature closing sections: Methods + Discussion + Table 4 + Citation
+  const closing=buildClosingSections({
+    from,until,gapMin,total,span,
+    unlockedCount:unlocked.length,totalBadges:allBadges.length,
+    labels,title:meta.title,year:meta.year,isGroup,authorCount
+  })
+  const twoCol5=add(page,'div','','natureTwoCol natureClosingCols')
+  const mc=add(twoCol5,'div','','natureCol')
+  add(mc,'h2','方法（Methods）')
+  add(mc,'p',closing.methods)
+  const dc=add(twoCol5,'div','','natureCol')
+  add(dc,'h2','讨论与局限（Discussion）')
+  add(dc,'p',closing.discussion)
+
+  addBookTable(page,'表 4｜本刊档案与生成参数（Colophon）',['项目','记录','说明'],[
+    ['档案编号',meta.archiveId,`${meta.volLine}`],
+    ['选区与时区',`${from} — ${until}`,'统一换算至北京时间（UTC+8）'],
+    ['消息与印记',`${fmt(total)} 条 · ${unlocked.length}/${allBadges.length} 枚`,isGroup?`群聊模式（${fmt(authorCount)} 人）`:`双人对话（${labels.me} / ${labels.other}）`],
+    ['分段与导出',`间隔 ≥ ${gapMin} 分钟`,'纯矢量 SVG 图表 · 无损 PDF 打印'],
+  ])
+
+  const citeBox=add(page,'div','','natureCitationBox')
+  add(citeBox,'strong','引用格式与数据说明（How to cite & Data availability）')
+  add(citeBox,'p',closing.citation)
+  add(citeBox,'p','原始聊天记录均由读者自行保管；本刊统计图与正文完全基于选区记录实时生成，不上传或留存任何对话原文。','natureCiteNote')
+
+  add(page,'footer',`LovePaper · ${meta.volLine} · Extended Data & Methods\nEvery Message Tells a Story.`)
 }
 document.addEventListener('album-change',refresh)
 document.addEventListener('labels-change',refresh)
-for(const id of ['splitWidth','columns','inset','font','accent','size','theme','coverStyle','photoFrameStyle','quoteDensity','expanded','withRhythm','withTypes','withBadges']) $('#'+id)?.addEventListener('input',refresh)
-for(const id of ['headline','dedication','reflection']){
+for(const id of ['splitWidth','columns','inset','font','accent','size','theme','coverStyle','photoFrameStyle','quoteDensity','expanded','withRhythm','withTypes','withBadges','withColophon']) $('#'+id)?.addEventListener('input',refresh)
+for(const id of ['headline','dedication','reflection','acknowledgement']){
   $('#'+id)?.addEventListener('input',scheduleRefresh)
   $('#'+id)?.addEventListener('change',refresh)
 }
 $('#journalPrevPage')?.addEventListener('click',()=>jumpToJournalPage(activePageIndex-1))
 $('#journalNextPage')?.addEventListener('click',()=>jumpToJournalPage(activePageIndex+1))
 $('#journalPageSelect')?.addEventListener('change',e=>jumpToJournalPage(Number(e.target.value)))
-$('#journalViewMode')?.addEventListener('click',()=>setViewMode(!singlePageMode))
+$('#journalViewMode')?.addEventListener('click',()=>{
+  userPickedViewMode=true
+  setViewMode(!singlePageMode)
+})
+;(()=>{
+  const frame=$('#paperFrame')
+  if(!frame) return
+  let sx=0,sy=0,tracking=false
+  frame.addEventListener('touchstart',e=>{
+    if(!singlePageMode||e.touches.length!==1) return
+    sx=e.touches[0].clientX
+    sy=e.touches[0].clientY
+    tracking=true
+  },{passive:true})
+  frame.addEventListener('touchend',e=>{
+    if(!tracking||!singlePageMode||!e.changedTouches.length) return
+    tracking=false
+    const dir=computeSwipeDirection(e.changedTouches[0].clientX-sx,e.changedTouches[0].clientY-sy)
+    if(dir) jumpToJournalPage(activePageIndex+dir,{scroll:false})
+  },{passive:true})
+})()
 $('#print').onclick=()=>{
   $('main').hidden=true
   $('#studio').hidden=false
+  if(!userPickedViewMode && window.innerWidth<=760 && !singlePageMode) setViewMode(true)
   window.scrollTo(0,0)
+  ensureMemoryData()
   if(dirty || !$('#journal').childElementCount) refresh()
   else fit()
 }
@@ -1058,6 +1399,8 @@ export async function draft(){
   state.withTypes=$('#withTypes').checked
   state.withRhythm=$('#withRhythm').checked
   state.withBadges=$('#withBadges')?.checked??false
+  state.withColophon=$('#withColophon')?.checked??true
+  state.acknowledgement=$('#acknowledgement')?.value??''
   state.expanded=$('#expanded').checked
   state.parts=[...$('#sections').children].map(line=>({
     layout:line.querySelector('select').value,title:line.querySelector('.blockTitle')?.value,
@@ -1086,7 +1429,7 @@ function applyState(state){
   if($('#quoteDensity')) $('#quoteDensity').value=studioStyle.quoteDensity
   orderPages(state.order)
   $('#splitWidth').value=state.splitWidth??50
-  $('#columns').value=state.columns??'1'
+  $('#columns').value=state.columns??'2'
   $('#inset').value=state.inset??'18'
   controls()
   const lines=[...$('#sections').children]
@@ -1104,6 +1447,8 @@ function applyState(state){
   $('#withRhythm').checked=state.withRhythm===true
   $('#withTypes').checked=state.withTypes===true
   if($('#withBadges')) $('#withBadges').checked=state.withBadges===true
+  if($('#withColophon')) $('#withColophon').checked=state.withColophon!==false
+  if($('#acknowledgement')) $('#acknowledgement').value=state.acknowledgement??''
   $('#from').dispatchEvent(new Event('change'))
 }
 $('#saveDraft').onclick=async()=>{
@@ -1126,7 +1471,21 @@ $('#draftFile').onchange=async e=>{
     $('#draftStatus').textContent='草稿已恢复。语音时长依当前已测文件重新统计。'
   } catch(err) { $('#draftStatus').textContent=err instanceof SyntaxError?'无效的 JSON 草稿':err.message }
 }
-$('#docx').onclick=()=>download(makeWord($('#journal')),'LovePaper.docx')
+$('#docx').onclick=async()=>{
+  const btn=$('#docx')
+  const prevText=btn.textContent
+  btn.disabled=true
+  btn.textContent='生成 Word 中…'
+  try{
+    const blob=await makeWordAsync($('#journal'))
+    download(blob,'LovePaper.docx')
+  }catch{
+    $('#fit').textContent='Word 导出失败，请重试或改用打印 / 保存 PDF。'
+  }finally{
+    btn.textContent=prevText
+    fit()
+  }
+}
 
 let pendingProject,revision=0
 function clearProject(){

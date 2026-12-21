@@ -7,7 +7,7 @@ import {sanitizeDecisionItems,buildDecisionRequest,parseDecisionAnswers} from '.
 
 export const assets=new Map([
   ...['index.html','style.css','treehole.html','treehole.css','node_modules/fflate/esm/browser.js',
-    ...['page','client','worker','file','review','import','analyze','csv','archive','distribution','habits','explorer','request-lanes','calendar','lookup','memories','audio','media-view','overview-view','annual-poster','wrapped-core','wrapped','decisions-core','decision-view','badges-core','journal-core','journal','spring','treehole','draft','word','album','rhythm','graphs','rhythm-view','insights','discover','cloud-core','stories','story-view','project','phrases','phrase-view','platforms','layout','charts'].map(n=>'src/'+n+'.js')
+    ...['page','client','worker','file','review','import','analyze','csv','archive','distribution','habits','explorer','request-lanes','calendar','lookup','memories','audio','media-view','overview-view','annual-poster','wrapped-core','wrapped','decisions-core','decision-view','badges-core','journal-core','journal-figures','journal','spring','treehole','draft','word','album','rhythm','graphs','rhythm-view','insights','discover','cloud-core','stories','story-view','project','phrases','phrase-view','platforms','layout','charts'].map(n=>'src/'+n+'.js')
   ].map(path=>['/'+path,readFileSync(new URL('./'+path,import.meta.url))]),
   ...(existsSync(new URL('./public/assets/aistudio/WYF_original_vector_4x_a62ea42e.png',import.meta.url))
     ? [['/assets/aistudio/WYF_original_vector_4x_a62ea42e.png',readFileSync(new URL('./public/assets/aistudio/WYF_original_vector_4x_a62ea42e.png',import.meta.url))]]

@@ -44,6 +44,11 @@ function flow(sheet,two){
   const bottom=()=>sheet.clientHeight-parseFloat(getComputedStyle(sheet).paddingBottom)-4
   function fits(){
     const node=sheet.lastElementChild
+    if(node.tagName==='FOOTER'&&node.previousElementSibling){
+      const prev=node.previousElementSibling
+      const prevBottom=prev.offsetTop+prev.offsetHeight+parseFloat(getComputedStyle(prev).marginBottom||0)
+      return prevBottom+node.offsetHeight+parseFloat(getComputedStyle(node).marginBottom||0)<=bottom()
+    }
     return node.offsetTop+node.offsetHeight+parseFloat(getComputedStyle(node).marginBottom)<=bottom()
   }
   const fresh=()=>{sheet=nextSheet(sheet)}
@@ -122,9 +127,14 @@ export function paginate(book){
   for(const sheet of book.children){
     if(sheet.classList.contains('memoryPage'))sheet.dataset.group='album'
   }
-  const pages=[...book.children].sort((a,b)=>groups.indexOf(a.dataset.group)-groups.indexOf(b.dataset.group))
+  const rank=g=>{
+    const idx=groups.indexOf(g)
+    return idx===-1?(g==='colophon'?groups.length+1:groups.length):idx
+  }
+  const pages=[...book.children].sort((a,b)=>rank(a.dataset.group)-rank(b.dataset.group))
   for(const page of pages)book.append(page)
   for(const sheet of pages){
+    if(sheet.matches('.natureFigurePage,.badgesPage,.colophonPage'))continue
     if(two&&sheet.dataset.group==='hours'&&!sheet.matches('.rhythmPage,.memoryPage')){
       for(const h of [...sheet.querySelectorAll(':scope>h2')]){
         const block=document.createElement('div')

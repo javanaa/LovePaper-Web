@@ -80,7 +80,7 @@ summary{cursor:pointer}#drop.over{outline:3px solid #964d42}
 .excerptReturnBtn{align-self:center;margin:4px 0 0;min-height:34px;padding:5px 14px;font-size:13px}
 #query{max-width:100%}
 #studio{max-width:1280px;margin:auto;padding:22px 24px}
-.workspace{display:grid;grid-template-columns:304px minmax(0,1fr);gap:28px;margin-top:20px;align-items:start}
+.workspace{display:grid;grid-template-columns:324px minmax(0,1fr);gap:26px;margin-top:20px;align-items:start}
 .paperStage{display:flex;flex-direction:column;gap:12px;min-width:0}
 .journalPager{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 12px;padding:10px 14px;background:var(--bg-surface);border:1px solid var(--hairline);border-radius:12px;box-shadow:var(--shadow-soft)}
 .journalPager[hidden]{display:none}
@@ -98,18 +98,51 @@ summary{cursor:pointer}#drop.over{outline:3px solid #964d42}
 #journal[data-view="single"]:not([data-measuring="1"]) .sheet:not(.is-active-page){display:none}
 #studio aside{padding:2px 4px}
 #studio aside h2{margin:0 0 12px;font-size:21px;color:var(--ink-primary)}
-#studio aside h3{margin:18px 0 8px;padding-top:14px;border-top:1px solid var(--hairline);font-size:15.5px;color:var(--ink-primary)}
-#studio aside h3 label{display:flex;align-items:center;gap:8px;cursor:pointer;font-size:15px}
-#studio aside>label{display:block;margin:12px 0;font-size:13px;color:var(--ink-muted)}
-#studio aside>label>:is(input:not([type=range]),select,textarea){display:block;width:100%;font:inherit;padding:7px 10px;border:1px solid rgba(26,43,39,.2);border-radius:8px;background:var(--bg-surface);color:var(--ink-primary);margin-top:4px}
-#studio aside>label>input[type=range]{display:block;width:100%;margin-top:6px}
-#studio aside>label>output{display:block;margin-top:2px;font-size:12.5px;color:var(--accent-pine);font-weight:500}
+#studio aside h3{margin:14px 0 6px;padding-top:12px;border-top:1px solid var(--hairline);font-size:14.5px;color:var(--ink-primary)}
+#studio aside h3 label{display:flex;align-items:center;gap:8px;cursor:pointer;font-size:14px}
+#studio aside>label,#studio .studioFoldBody>label,#studio .studioTwoFields>label{display:block;margin:10px 0;font-size:12.8px;color:var(--ink-muted)}
+#studio aside>label>:is(input:not([type=range]),select,textarea),#studio .studioFoldBody>label>:is(input:not([type=range]),select,textarea),#studio .studioTwoFields>label>:is(input:not([type=range]),select,textarea){display:block;width:100%;font:inherit;padding:7px 10px;border:1px solid rgba(26,43,39,.2);border-radius:8px;background:var(--bg-surface);color:var(--ink-primary);margin-top:4px}
+#studio aside>label>input[type=range],#studio .studioFoldBody>label>input[type=range]{display:block;width:100%;margin-top:6px}
+#studio aside>label>output,#studio .studioFoldBody>label>output{display:block;margin-top:2px;font-size:12.5px;color:var(--accent-pine);font-weight:500}
+.studioTwoFields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.studioTwoFields>label{margin:8px 0!important}
+.studioFold{margin:0 0 10px;border:1px solid var(--hairline);border-radius:12px;background:rgba(255,254,251,.78);overflow:hidden}
+.studioFold[open]{background:var(--bg-surface);box-shadow:0 2px 8px rgba(26,43,39,.04)}
+.studioFoldBar{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 13px;cursor:pointer;user-select:none}
+.studioFoldBar::-webkit-details-marker{display:none}
+.studioFoldBar>div{display:flex;flex-direction:column;gap:2px;min-width:0}
+.studioFoldTitle{font:600 14.5px/1.25 var(--font-serif);color:var(--ink-primary)}
+.studioFoldHint{font-size:11.8px;line-height:1.3;color:var(--ink-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.studioFoldChevron{flex:0 0 auto;width:8px;height:8px;border-right:1.6px solid var(--ink-muted);border-bottom:1.6px solid var(--ink-muted);transform:rotate(45deg);margin:0 4px 3px 0;transition:transform .18s ease}
+.studioFold[open] .studioFoldChevron{transform:rotate(-135deg);margin:3px 4px 0 0}
+.studioFoldBody{padding:2px 13px 13px;border-top:1px solid rgba(26,43,39,.07)}
+.studioFoldBody .note{font-size:12px;line-height:1.48;margin:6px 0}
+.studioFoldBody .projectBox{margin:8px 0 6px;padding:10px 11px}
 .projectActionRow,.draftActionRow{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0}
 .projectActionRow button,.draftActionRow button{margin:0;min-height:38px;font-size:13px;padding:6px 10px}
 #sections button{padding:3px 9px;margin:0;min-height:28px;font-size:12.5px}
 #sections label{flex:1;min-width:0;display:flex;align-items:center;gap:6px;font-size:13.5px;font-weight:500;color:var(--ink-primary)}
-#fit{color:#984a3e}
-@media(max-width:760px){.workspace{grid-template-columns:1fr;gap:18px}#studio{padding:12px}#paperFrame{padding:10px;touch-action:pan-y pinch-zoom}#studio>.row{gap:8px}#studio>.row button{min-height:38px;font-size:13px;padding:7px 11px}#studio aside select,#studio aside input:not([type=checkbox]):not([type=range]){min-height:40px;font-size:14px}.chatMsgRow{max-width:94%}.journalPager{padding:9px 10px}.journalPagerNav button,#journalViewMode{min-height:36px}.journalPageChip{min-width:32px;height:32px}}
+#fit{color:#984a3e;font-size:12.5px;line-height:1.45;margin:10px 2px 2px}
+@media(max-width:760px){
+  .workspace{grid-template-columns:1fr;gap:14px}
+  #studio{padding:10px 12px 24px}
+  #studio>.row{flex-wrap:nowrap;gap:6px;overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:2px}
+  #studio>.row>b{font-size:20px;margin-right:auto}
+  #studio>.row button{min-height:38px;font-size:12.5px;padding:6px 10px;white-space:nowrap;flex-shrink:0}
+  #paperFrame{padding:8px;touch-action:pan-y pinch-zoom;border-radius:12px}
+  #studio aside select,#studio aside input:not([type=checkbox]):not([type=range]){min-height:40px;font-size:14px}
+  .chatMsgRow{max-width:94%}
+  .journalPager{padding:8px 9px;gap:6px;position:sticky;top:4px;z-index:12;backdrop-filter:blur(8px);background:rgba(255,254,251,.95);display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center}
+  .journalPagerNav{grid-column:1/-1;width:100%;justify-content:space-between;flex-wrap:nowrap;gap:6px}
+  .journalPagerNav button{min-height:36px;padding:4px 10px;font-size:12.5px;white-space:nowrap}
+  .journalPagePick{min-width:0;flex:1;justify-content:center}
+  .journalPagePick>span:first-child{display:none}
+  .journalPagePick select{max-width:132px;min-height:36px;font-size:12.2px;padding:2px 6px}
+  .journalPageStrip{grid-column:1;min-width:0;width:100%;flex-wrap:nowrap;overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:1px;gap:4px}
+  .journalPageChip{flex:0 0 auto;min-width:30px;height:32px;font-size:12px}
+  #journalViewMode{grid-column:2;width:auto;min-height:32px;padding:4px 10px;font-size:12px;white-space:nowrap}
+  .studioFoldBar{padding:12px 13px}
+}
 @page{size:A4;margin:0}
 @media print{
   main,#studio>.row,#studio aside,#journalPager{display:none!important}
@@ -190,7 +223,7 @@ summary{cursor:pointer}#drop.over{outline:3px solid #964d42}
 #journal[data-quote-density="compact"] .memoryPage .quoteBlock .verbatim{font-size:11.5pt;line-height:1.52;margin-bottom:1.6mm}
 #journal[data-quote-density="compact"] .personal{margin-top:3.5mm;line-height:1.55}
 #journal[data-cover="framed"] .sheet[data-group="main"]::after{content:"";position:absolute;inset:7mm;border:0.4mm solid rgba(35,60,56,.22);outline:0.22mm solid rgba(154,74,62,.2);outline-offset:-1.4mm;pointer-events:none}
-#journal[data-cover="editorial"] .sheet[data-group="main"] :is(.period,h1,.dedication,.lead){text-align:center}
+#journal[data-cover="editorial"] .sheet[data-group="main"] :is(.period,h1,.dedication,.lead,.natureSubtitle,.natureByline,.natureAuthors,.natureAffil){text-align:center}
 #journal[data-cover="editorial"] .sheet[data-group="main"] h1{padding:2.5mm 0 3.2mm;border-block:0.35mm solid rgba(35,60,56,.24);margin:2mm 0 3.5mm}
 #journal[data-cover="editorial"] .sheet[data-group="main"] .lead{max-width:142mm;margin-inline:auto}
 #studio aside{min-width:0}
@@ -284,17 +317,15 @@ summary{cursor:pointer}#drop.over{outline:3px solid #964d42}
 .showcaseItem h3{margin:0 0 8px;font-size:18.5px;font-weight:600;line-height:1.38;color:var(--ink-primary)}
 .showcaseItem p{margin:0 0 14px;font-size:13.8px;line-height:1.68;color:var(--ink-muted);flex:1 1 auto}
 .showcaseLink{font-size:13.5px;font-weight:600;padding:4px 0;margin-top:auto}
-.editorialLedger{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px;margin:28px 0 24px;padding:20px 0;border-block:1px solid var(--hairline);background:transparent}
-.ledgerCell{padding:0}
-.ledgerCell+.ledgerCell{border-left:1px solid var(--hairline);padding-left:24px}
-.ledgerCell h3{margin:0 0 5px;font-size:16px;font-weight:600;color:var(--ink-primary)}
-.ledgerCell p{margin:0;font-size:13.2px;line-height:1.65;color:var(--ink-muted)}
-main:has(> article:not([hidden])) #drop,main:has(> article:not([hidden])) .noobGuide,main:has(> article:not([hidden])) .showcaseSection,main:has(> article:not([hidden])) .editorialLedger,main:has(> article:not([hidden])) .topNav{display:none}
+main:has(> article:not([hidden])) #drop,main:has(> article:not([hidden])) .noobGuide,main:has(> article:not([hidden])) .showcaseSection,main:has(> article:not([hidden])) .topNav{display:none}
 main:has(> article:not([hidden])) #status{margin:14px 0 6px;font-size:13px;color:var(--ink-muted);letter-spacing:.01em}
-article>nav{position:sticky;top:0;z-index:25;background:var(--surface-glass);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);display:flex;gap:22px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:13px 4px;border-bottom:1px solid var(--hairline);margin-bottom:22px}
+article>nav{position:sticky;top:0;z-index:25;background:var(--surface-glass);backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);display:flex;gap:22px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding:12px 4px;border-bottom:1px solid var(--hairline);margin-bottom:20px}
 article>nav::-webkit-scrollbar{display:none}
-article>nav a{color:#2f4e49;text-decoration:none;font-size:14px;font-weight:500;white-space:nowrap;flex:0 0 auto;border-bottom:1.5px solid transparent;padding:3px 0;transition:color .16s ease,border-color .16s ease}
+article>nav a{color:#2f4e49;text-decoration:none;font-size:14px;font-weight:500;white-space:nowrap;flex:0 0 auto;border-bottom:1.5px solid transparent;padding:5px 0;transition:color .16s ease,border-color .16s ease}
+article>nav a[hidden]{display:none}
 article>nav a:hover,article>nav a[aria-current="location"]{color:var(--accent-clay);border-color:var(--accent-clay)}
+.backToTop{position:fixed;right:max(18px,env(safe-area-inset-right));bottom:calc(18px + env(safe-area-inset-bottom));z-index:30;min-height:40px;padding:8px 14px;border-radius:999px;font-size:13px;font-weight:500;background:rgba(255,254,251,.94);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid rgba(26,43,39,.14);box-shadow:0 8px 22px rgba(26,43,39,.12);color:var(--accent-pine);margin:0}
+.backToTop:hover:not(:disabled){background:var(--accent-pine);color:#fffefb;border-color:var(--accent-pine)}
 article h2{font-weight:600;font-size:26px;margin-top:36px;text-wrap:balance;letter-spacing:-.015em}
 #overview h2{margin:0}
 article label:has(input[type=range]){display:inline-flex;align-items:center;gap:10px;font-size:13px;color:var(--ink-muted)}
@@ -326,14 +357,17 @@ article [id]{scroll-margin-top:64px}
 @media(max-width:920px){
   #drop{grid-template-columns:1fr;padding:24px 20px;gap:20px}
   .showcaseGrid{grid-template-columns:1fr;gap:12px}
-  .editorialLedger{grid-template-columns:1fr;gap:14px;padding:16px 0}
-  .ledgerCell{padding:0}
-  .ledgerCell+.ledgerCell{border-left:0;border-top:1px solid var(--hairline);padding-top:14px;padding-left:0}
   .siteBar{flex-wrap:wrap;gap:10px 14px;padding-bottom:10px}
   .topNav{order:3;flex:1 0 100%;justify-content:space-between;flex-wrap:wrap;gap:6px clamp(8px,3vw,18px);padding:9px 0 2px;border-top:1px solid var(--hairline)}
   .topNav a{font-size:clamp(13px,3.7vw,14px)}
 }
-@media(max-width:780px){.studioLaunchpad{grid-template-columns:1fr;gap:10px}}
+@media(max-width:780px){
+  .studioLaunchpad{grid-template-columns:1fr;gap:10px;margin:14px 0 16px}
+  .studioTile{position:relative;padding:15px 40px 15px 18px;gap:3px;min-height:68px;border-radius:14px}
+  .studioTile::after{content:"›";position:absolute;right:16px;top:50%;transform:translateY(-52%);font-size:22px;line-height:1;color:var(--accent-clay);opacity:.72;pointer-events:none}
+  .studioTileTitle{font-size:17px}
+  .studioTileDesc{font-size:12.5px;line-height:1.45}
+}
 @media(max-width:760px),(pointer:coarse){
   input[type=range]{height:36px}
   input[type=range]::-webkit-slider-track{height:6px}
@@ -341,7 +375,29 @@ article [id]{scroll-margin-top:64px}
   input[type=range]::-moz-range-track{height:6px}
   input[type=range]::-moz-range-thumb{width:24px;height:24px}
 }
-@media(max-width:760px){#drop{padding:20px 16px;gap:16px}#drop h1{font-size:28px;margin:4px 0 8px}main{padding:14px 16px 40px}article>nav{position:sticky;top:0;gap:14px;padding:10px 22px 10px 4px;-webkit-mask-image:linear-gradient(to right,#000 90%,transparent 100%);mask-image:linear-gradient(to right,#000 90%,transparent 100%)}article h2{font-size:22px}.heroActions button{flex:1 1 auto;min-height:44px}.heroSamples{gap:6px 12px}.heroSamples [aria-hidden]{display:none}.heroStageViewport{min-height:230px}.wrappedCardDay,.wrappedCardNight{width:156px;min-height:236px;padding:14px 12px}.appleFoldBar{padding:14px 16px}.appleFoldBody{padding:14px 16px 18px}.graphScroll::after{content:"← 左右滑动查看完整图表 →";display:block;font-size:11.5px;color:#6c7571;text-align:center;margin-top:6px}#rhythmPanel .row>div:first-child button{min-height:38px;padding:7px 11px}}
+@media(max-width:760px){
+  #drop{padding:22px 16px 20px;gap:18px}
+  #drop h1{font-size:30px;line-height:1.22;margin:6px 0 10px}
+  main{padding:14px 16px 56px}
+  article>nav{position:sticky;top:0;gap:16px;padding:8px 24px 8px 4px;margin-bottom:16px;-webkit-mask-image:linear-gradient(to right,#000 88%,transparent 100%);mask-image:linear-gradient(to right,#000 88%,transparent 100%)}
+  article>nav a{min-height:38px;display:inline-flex;align-items:center;padding:6px 0;font-size:13.5px}
+  article h2{font-size:22px}
+  .heroActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:18px 0 12px}
+  .heroActions button{min-height:46px;padding:10px 14px;font-size:14.5px;font-weight:500;width:100%}
+  .heroSamples{gap:4px 12px}
+  .heroSamples .textAction{min-height:34px;padding:5px 2px;display:inline-flex;align-items:center}
+  .heroSamples [aria-hidden]{display:none}
+  .heroStageViewport{min-height:230px}
+  .wrappedCardDay,.wrappedCardNight{width:156px;min-height:236px;padding:14px 12px}
+  .appleFoldBar{padding:14px 16px}
+  .appleFoldBody{padding:14px 16px 18px}
+  .graphScroll::after{content:"← 左右滑动查看完整图表 →";display:block;font-size:11.5px;color:#6c7571;text-align:center;margin-top:6px}
+  #rhythmPanel .row>div:first-child button{min-height:38px;padding:7px 11px}
+  .showcaseItem{padding:18px 18px}
+  .showcaseLink{min-height:36px;display:inline-flex;align-items:center}
+  .backToTop{right:14px;bottom:calc(16px + env(safe-area-inset-bottom));min-height:42px;padding:8px 15px}
+}
+@media(max-width:360px){.heroActions{grid-template-columns:1fr}}
 #journal .typeLine{border-bottom:1px solid #d8dcd7;padding:0 0 4px;font-variant-numeric:tabular-nums}
 
 .visualCard{background:var(--bg-surface);border:1px solid var(--hairline);border-radius:16px;padding:24px 26px;margin:22px 0;box-shadow:var(--shadow-soft)}
@@ -447,7 +503,9 @@ article [id]{scroll-margin-top:64px}
 .projectBox b{font-size:18px;font-family:var(--font-serif)}
 .projectBox input:not([hidden]){width:100%;background:var(--bg-surface);border:1px solid rgba(26,43,39,.18);border-radius:8px;margin:6px 0;padding:7px 10px}
 #projectStatus{font-size:13.5px;color:#75503d}
-.typeSettings{display:grid;grid-template-columns:1.15fr .9fr .95fr;gap:8px;margin:10px 0}
+.typeSettings{display:grid;grid-template-columns:1.05fr .82fr .88fr;gap:6px;margin:10px 0}
+.studioStyleGrid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.typeSettings select{font-size:12.2px;padding:6px 4px!important}
 .typeSettings label{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--ink-muted);min-width:0}
 .typeSettings select{width:100%;padding:6px 6px;border:1px solid rgba(26,43,39,.2);border-radius:8px;background:var(--bg-surface);font-size:13px;color:var(--ink-primary)}
 #journal[data-font=song] :is(h1,h2,b,p,footer){font-family:SimSun,serif}
@@ -903,17 +961,199 @@ dialog.badgeDetailDialog::backdrop{background:rgba(31,42,39,.42);backdrop-filter
 #topicVisual .topicBarRow:not(.is-empty):focus-visible{outline:none}
 #topicVisual .topicBarRow:not(.is-empty):focus-visible .topicBarHit{stroke:var(--accent-pine);stroke-width:1.4}
 
-/* A4 journal archival badge wall */
-#journal .badgesPage h1{font-size:22pt;margin-top:4mm}
-#journal .badgesPage .lead{margin-bottom:5mm}
-#journal .journalBadgeGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4mm;margin:4mm 0 6mm}
-#journal .journalBadgeCard{display:flex;align-items:flex-start;gap:2.6mm;padding:3.2mm 3mm;border:0.25mm solid rgba(35,60,56,.16);border-radius:2mm;background:rgba(255,254,251,.75);break-inside:avoid}
-#journal .journalBadgeEmblem{flex:0 0 auto;line-height:0}
+/* A4 journal archival badge wall (Extended Data Fig. 1, compact 4x3) */
+#journal .badgesPage h1{font-size:18pt;margin:1.2mm 0 1.6mm;line-height:1.2}
+#journal .badgesPage .lead{margin:0 0 3.2mm;font-size:8.6pt;line-height:1.48;color:#4a5552}
+#journal .journalBadgeGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2.6mm;margin:1.5mm 0 2.4mm}
+#journal .journalBadgeCard{display:flex;align-items:flex-start;gap:2mm;padding:2.4mm 2.2mm;border:0.22mm solid rgba(20,30,28,.16);border-radius:1.4mm;background:rgba(255,255,255,.82);break-inside:avoid}
+#journal .journalBadgeEmblem{flex:0 0 auto;line-height:0;margin-top:0.3mm}
 #journal .journalBadgeText{min-width:0}
-#journal .journalBadgeKicker{display:block;font-size:7.2pt;letter-spacing:.06em;color:#964d42;margin-bottom:0.6mm}
-#journal .journalBadgeText h3{margin:0 0 1mm;font-size:10.5pt;line-height:1.25;font-weight:600;color:#233c38}
-#journal .journalBadgeText .caption{margin:0;font-size:7.8pt;line-height:1.38;color:#55635f}
+#journal .journalBadgeKicker{display:block;font-size:6.2pt;letter-spacing:.05em;color:#8e2f2b;margin-bottom:0.4mm;line-height:1.15}
+#journal .journalBadgeText h3{margin:0 0 0.6mm;font-size:8.4pt;line-height:1.22;font-weight:700;color:#1b2826}
+#journal .journalBadgeText .caption{margin:0;font-size:6.8pt;line-height:1.32;color:#55635f}
 #journal .badgesPage footer{margin-top:auto;white-space:pre-line}
+
+/* Nature-style A4 Article Monograph (flagship theme='nature', compatible with story/minimal/data) */
+#journal .natureSheet{display:flex;flex-direction:column;position:relative;padding:12mm 15mm 11mm}
+#journal[data-inset="13"] .natureSheet{padding-inline:12mm}
+#journal[data-inset="23"] .natureSheet{padding-inline:19mm}
+#journal[data-theme=nature] .natureSheet{background:#ffffff;color:#172120}
+#journal[data-view="single"]:not([data-measuring="1"]) .natureSheet:not(.is-active-page){display:none}
+@media print{#journal[data-view="single"] .natureSheet{display:flex!important}}
+
+/* Front-page masthead & metadata bar */
+#journal .natureFrontMast{display:flex;justify-content:space-between;align-items:baseline;border-top:1.1mm solid #172120;border-bottom:0.3mm solid #172120;padding:2.2mm 0 1.8mm;margin:0}
+#journal .natureFrontMast b{font:700 20pt/1 Georgia,"Times New Roman",serif;font-style:normal;letter-spacing:-.02em;color:#172120}
+#journal .natureArticleBadge{font:700 7.2pt/1 Helvetica,Arial,sans-serif;letter-spacing:.14em;color:#9b2c2c}
+#journal .natureMetaBar{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2mm 4mm;font:6.8pt/1.3 Helvetica,Arial,"Microsoft YaHei",sans-serif;color:#5b6764;border-bottom:0.2mm solid rgba(23,33,32,.18);padding:1.4mm 0 1.6mm;margin-bottom:3mm;letter-spacing:.02em}
+#journal .natureMetaItem{white-space:nowrap}
+
+/* Continuation-page running header */
+#journal .natureRunningMast{display:flex;justify-content:space-between;align-items:baseline;border-bottom:0.3mm solid #172120;padding:0 0 1.5mm;margin:0 0 2.6mm;font:6.8pt/1.2 Helvetica,Arial,"Microsoft YaHei",sans-serif;color:#4f5c58;letter-spacing:.03em}
+#journal .natureRunMark{font:700 9.5pt/1 Georgia,serif;font-style:normal;color:#172120;letter-spacing:-.01em}
+#journal .natureRunMeta{color:#5e6a67}
+#journal .natureRunRight{font-weight:700;color:#9b2c2c;letter-spacing:.08em}
+
+/* Headlines, subtitle, byline */
+#journal .natureSecTag{font:700 6.8pt/1.2 Helvetica,Arial,sans-serif;letter-spacing:.14em;color:#9b2c2c;margin:0 0 1mm;text-transform:uppercase}
+#journal .natureFrontPage h1{font:700 20.5pt/1.18 Georgia,"Noto Serif SC","Songti SC","STSong",serif;margin:0 0 1.2mm;letter-spacing:-.01em;color:#111918}
+#journal .natureSubtitle{font:400 10pt/1.38 Helvetica,Arial,"Microsoft YaHei",sans-serif;color:#45524f;margin:0 0 2.2mm}
+#journal .natureByline{margin:0 0 2.6mm;padding-bottom:2mm;border-bottom:0.2mm solid rgba(23,33,32,.15)}
+#journal .natureAuthors{font:600 8.8pt/1.35 Helvetica,Arial,"Microsoft YaHei",sans-serif;color:#1b2625;margin:0 0 0.5mm}
+#journal .natureAffil{font:400 7.1pt/1.3 Helvetica,Arial,"Microsoft YaHei",sans-serif;color:#62706c;margin:0}
+#journal .natureFrontPage .dedication{font:italic 8.6pt/1.4 Georgia,"Noto Serif SC",serif;color:#8a3b34;margin:1.2mm 0 2mm}
+#journal .natureFigurePage h1{font:700 17.5pt/1.2 Georgia,"Noto Serif SC","Songti SC","STSong",serif;margin:0 0 2mm;color:#111918}
+
+/* Dedicated Nature Abstract Box (摘要) */
+#journal .natureAbstractBox{background:#f5f7f6;border-left:0.9mm solid #9b2c2c;border-block:0.2mm solid rgba(23,33,32,.12);padding:2.6mm 3.4mm 2.4mm;margin:0 0 2.6mm}
+#journal .natureAbstractLabel{font:700 7.2pt/1 Helvetica,Arial,"Microsoft YaHei",sans-serif;letter-spacing:.12em;color:#9b2c2c;margin:0 0 1.2mm}
+#journal .natureAbstractText{font:400 8.2pt/1.52 Helvetica,Arial,"Microsoft YaHei",sans-serif;color:#1f2b29;margin:0;text-align:justify}
+
+/* Compact KPI strip */
+#journal .natureKpiStrip{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:0;border-block:0.35mm solid rgba(23,33,32,.28);margin:0 0 2.8mm;padding:1.8mm 0}
+#journal .natureKpiCell{padding:0 2mm;text-align:left;min-width:0}
+#journal .natureKpiCell+.natureKpiCell{border-left:0.2mm solid rgba(23,33,32,.16)}
+#journal .natureKpiLabel{display:block;font:6.3pt/1.2 Helvetica,Arial,"Microsoft YaHei",sans-serif;letter-spacing:.03em;color:#5b6764;margin-bottom:0.5mm;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#journal .natureKpiVal{display:flex;align-items:baseline;gap:0.7mm;font:700 11.8pt/1.1 Georgia,serif;color:#111918;margin:0;font-variant-numeric:tabular-nums}
+#journal .natureKpiUnit{font:6.2pt/1 Helvetica,Arial,"Microsoft YaHei",sans-serif;color:#62706c;font-weight:400}
+
+/* Dense 2-column / 1-column Nature academic body prose */
+#journal .natureTwoCol{display:grid;grid-template-columns:var(--nature-col-left,1fr) var(--nature-col-right,1fr);gap:5.5mm;margin:2.4mm 0 2mm;position:relative}
+#journal .natureTwoCol>.natureCol+.natureCol{border-left:0.18mm solid rgba(23,33,32,.14);padding-left:5.5mm;margin-left:-2.75mm}
+#journal .natureCol{min-width:0}
+#journal .natureCol h2{font:700 8.8pt/1.25 Helvetica,Arial,"Microsoft YaHei",sans-serif;letter-spacing:.02em;color:#111918;margin:0 0 1mm;padding:0;border:0}
+#journal .natureCol h2+p+h2,#journal .natureCol p+h2{margin-top:2.4mm}
+#journal .natureCol p{font:400 7.9pt/1.52 Helvetica,Arial,"Microsoft YaHei",sans-serif;color:#273330;margin:0 0 1.4mm;text-align:justify}
+#journal .natureFrontCols{margin:0 0 2.4mm}
+#journal .natureClosingCols{margin:3.5mm 0 2.6mm;padding-top:2.8mm;border-top:0.25mm solid rgba(23,33,32,.18)}
+#journal .natureSmallNote{font:400 7.1pt/1.44 Helvetica,Arial,"Microsoft YaHei",sans-serif!important;color:#5c6865!important;margin-top:2mm!important;padding-top:1.4mm;border-top:0.18mm dashed rgba(23,33,32,.2)}
+
+/* Single-column mode override (#columns='1') — balanced to stay within A4 */
+#journal[data-columns="1"] .natureTwoCol{grid-template-columns:minmax(0,1fr);gap:1.8mm;margin:1.5mm 0 1.4mm}
+#journal[data-columns="1"] .natureTwoCol>.natureCol+.natureCol{border-left:0;padding-left:0;margin-left:0;padding-top:1.4mm;border-top:0.16mm solid rgba(23,33,32,.12)}
+#journal[data-columns="1"] .natureCol h2{font-size:8.4pt;margin:0 0 0.6mm}
+#journal[data-columns="1"] .natureCol h2+p+h2,#journal[data-columns="1"] .natureCol p+h2{margin-top:1.4mm}
+#journal[data-columns="1"] .natureCol p{font-size:7.5pt;line-height:1.4;margin:0 0 0.9mm}
+#journal[data-columns="1"][data-frame="clean"] .natureFrontPage .natureFigSvg{padding:1.2mm 0 0.9mm}
+#journal[data-columns="1"] .natureFrontPage .natureFigSvg svg{max-height:56mm;width:auto;max-width:100%;margin-inline:auto}
+#journal[data-columns="1"] .natureFigurePage .natureFigSvg svg{max-height:108mm;width:auto;max-width:100%;margin-inline:auto}
+#journal[data-columns="1"] .natureFigurePage .natureTwoCol{margin:2.4mm 0 1.6mm}
+#journal[data-columns="1"] .natureTable tbody td{padding:0.85mm 1.1mm;font-size:6.9pt}
+#journal[data-columns="1"] .natureClosingCols{margin:2mm 0 1.6mm;padding-top:1.6mm}
+#journal[data-columns="1"] .badgesPage .journalBadgeCard{padding:1.7mm 1.9mm}
+#journal[data-columns="1"] .natureCitationBox{margin-top:2mm;padding:1.8mm 2.6mm}
+#journal[data-columns="1"] .natureReflection{margin-top:2mm;padding:1.8mm 2.6mm}
+
+/* Figures & academic legends */
+#journal .natureFigureBlock{margin:1mm 0 2.2mm!important;padding:0!important;background:transparent!important;border:0!important;border-radius:0!important}
+#journal .natureFigSvg{border-block:0.28mm solid rgba(23,33,32,.2);padding:1.8mm 0 1.4mm;background:transparent}
+#journal .natureFigSvg svg{display:block;width:100%;height:auto}
+#journal .natureFigLegend{margin:1.5mm 0 0!important;font:7.3pt/1.44 Helvetica,Arial,"Microsoft YaHei",sans-serif;color:#3d4a47;text-align:justify}
+#journal .natureFigTag{display:inline!important;font:700 7.3pt/1.44 Helvetica,Arial,"Microsoft YaHei",sans-serif;color:#111918;margin-right:0.5mm}
+
+/* Compact 3-line booktabs tables (Tables 1-3) */
+#journal .natureTableWrap{margin:0}
+#journal .natureTableCap{font:700 7.6pt/1.3 Helvetica,Arial,"Microsoft YaHei",sans-serif;color:#172120;margin:0 0 1.2mm!important}
+#journal .natureTable{width:100%;border-collapse:collapse;margin:0;font:7.2pt/1.38 Helvetica,Arial,"Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+#journal .natureTable thead th{text-align:left;font-weight:700;font-size:6.8pt;letter-spacing:.03em;color:#172120;border-top:0.42mm solid #172120;border-bottom:0.22mm solid rgba(23,33,32,.35);padding:1.3mm 1.2mm}
+#journal .natureTable tbody td{border-bottom:0.16mm solid rgba(23,33,32,.12);padding:1.3mm 1.2mm;vertical-align:top}
+#journal .natureTable tbody tr:last-child td{border-bottom:0.42mm solid #172120}
+#journal .natureTdKey{width:31%;font-weight:600;color:#1f2d2a}
+#journal .natureTdVal{width:28%;font-family:Georgia,serif;color:#111918}
+#journal .natureTdDesc{width:41%;color:#596662;font-size:6.6pt}
+
+/* Custom user chapters, keywords, reflection & citation box */
+#journal .natureFigurePage .natureTwoCol{margin:4mm 0 2.5mm}
+#journal .natureFigurePage .natureFigureBlock{margin:1.5mm 0 3.2mm!important}
+#journal .natureCustomNote{margin:1.6mm 0;padding-top:1.4mm;border-top:0.18mm solid rgba(23,33,32,.14)}
+#journal .natureCustomNote h2{font:700 8.8pt/1.25 Helvetica,Arial,"Microsoft YaHei",sans-serif;margin:0 0 0.8mm;border:0;padding:0;color:#111918}
+#journal .natureCustomNote p{font:400 7.9pt/1.46 Georgia,"Noto Serif SC",serif;margin:0}
+#journal .natureKeywordsRow{margin-top:1.8mm;padding-top:1.4mm;border-top:0.18mm solid rgba(23,33,32,.14);font:7pt/1.38 Helvetica,Arial,"Microsoft YaHei",sans-serif;color:#4f5d5a}
+#journal .natureKeywordsRow strong,#journal .natureInlineStrong{display:inline!important;font:700 7pt/1.38 Helvetica,Arial,"Microsoft YaHei",sans-serif!important;margin:0!important;letter-spacing:0!important;color:#172120!important}
+#journal .natureBadgeIndex{margin:1.6mm 0 0!important;font:6.8pt/1.48 Helvetica,Arial,"Microsoft YaHei",sans-serif;color:#4e5c58}
+#journal .badgesPage .natureTableWrap{margin:2.8mm 0 1.4mm}
+#journal .natureReflection{margin-top:3.6mm;padding:2.6mm 3.4mm;background:#f7f8f7;border-left:0.65mm solid rgba(23,33,32,.38)}
+#journal .natureReflection h2{font:700 8.4pt/1.25 Helvetica,Arial,"Microsoft YaHei",sans-serif;margin:0 0 0.9mm;border:0;padding:0;color:#172120}
+#journal .natureReflection p{font:400 7.8pt/1.48 Georgia,"Noto Serif SC",serif;margin:0;border:0;padding:0}
+#journal .natureCitationBox{margin-top:3.2mm;padding:2.6mm 3.2mm;background:#f5f7f6;border-block:0.22mm solid rgba(23,33,32,.22);font:7pt/1.42 Helvetica,Arial,"Microsoft YaHei",sans-serif;color:#33403d}
+#journal .natureCitationBox strong{display:block;font-family:Helvetica,Arial,"Microsoft YaHei",sans-serif;font-size:7pt;margin:0 0 0.8mm;letter-spacing:.04em;color:#172120}
+#journal .natureCitationBox p{margin:0.4mm 0;font-family:Georgia,"Noto Serif SC",serif;font-size:7.2pt}
+#journal .natureCiteNote{font-family:Helvetica,Arial,"Microsoft YaHei",sans-serif!important;font-size:6.6pt!important;color:#5c6865!important;margin-top:0.9mm!important}
+
+/* Frame style (#photoFrameStyle) applied to figure plates & badge cards too */
+#journal[data-frame="mat"] .natureFigSvg{padding:2.4mm 3mm 2.2mm;background:#fffdf8;border:0.32mm solid rgba(35,60,56,.2);box-shadow:0 1mm 3mm rgba(26,43,39,.07)}
+#journal[data-frame="polaroid"] .natureFigSvg{padding:2mm 2.6mm 4.2mm;background:#ffffff;border:0.28mm solid rgba(26,43,39,.16);box-shadow:0 1.4mm 4mm rgba(26,43,39,.09)}
+#journal[data-frame="archival"] .natureFigSvg{padding:1.8mm 2.4mm;background:#fffefb;border:0.38mm solid rgba(154,74,62,.45);outline:0.2mm solid rgba(35,60,56,.22);outline-offset:0.8mm}
+#journal[data-frame="mat"] .journalBadgeCard{background:#fffdf8;border-color:rgba(35,60,56,.22);box-shadow:0 0.7mm 1.8mm rgba(26,43,39,.06)}
+#journal[data-frame="polaroid"] .journalBadgeCard{padding-bottom:3.3mm;background:#ffffff;border-color:rgba(26,43,39,.16);box-shadow:0 0.9mm 2.2mm rgba(26,43,39,.08)}
+#journal[data-frame="archival"] .journalBadgeCard{background:#fffefb;border-color:rgba(154,74,62,.4);outline:0.16mm solid rgba(35,60,56,.18);outline-offset:-0.7mm}
+
+/* Layout density (#quoteDensity) applied across monograph pages too */
+#journal[data-quote-density="compact"] .natureMetaBar{padding:0.9mm 0 1mm;margin-bottom:1.8mm}
+#journal[data-quote-density="compact"] .natureByline{margin-bottom:1.6mm;padding-bottom:1.2mm}
+#journal[data-quote-density="compact"] .natureAbstractBox{padding:1.7mm 2.8mm 1.5mm;margin-bottom:1.7mm}
+#journal[data-quote-density="compact"] .natureAbstractText{font-size:7.5pt;line-height:1.36}
+#journal[data-quote-density="compact"] .natureKpiStrip{padding:1.1mm 0;margin-bottom:1.7mm}
+#journal[data-quote-density="compact"] .natureCol p{font-size:7.35pt;line-height:1.36;margin-bottom:0.8mm}
+#journal[data-quote-density="compact"] .natureCol h2{font-size:8.2pt;margin-bottom:0.55mm}
+#journal[data-quote-density="compact"] .natureFigLegend{font-size:6.8pt;line-height:1.3;margin-top:1mm!important}
+#journal[data-quote-density="compact"] .natureFigurePage .natureTwoCol{margin:2.2mm 0 1.4mm}
+#journal[data-quote-density="compact"] .natureTable tbody td{padding:0.8mm 1mm;font-size:6.8pt}
+#journal[data-quote-density="compact"] .natureTable thead th{padding:0.85mm 1mm}
+#journal[data-quote-density="compact"] .natureCitationBox{padding:1.7mm 2.6mm;margin-top:1.9mm}
+#journal[data-quote-density="compact"] .natureReflection{padding:1.7mm 2.6mm;margin-top:2mm}
+#journal[data-quote-density="compact"] .journalBadgeGrid{gap:1.8mm;margin:1mm 0 1.6mm}
+#journal[data-quote-density="compact"] .journalBadgeCard{padding:1.6mm 1.8mm}
+
+/* Footer */
+#journal .natureSheet footer{margin-top:auto;padding-top:1.8mm;font:6.6pt/1.4 Georgia,"Microsoft YaHei",serif;letter-spacing:.25px;border-top:0.22mm solid rgba(23,33,32,.24);color:#5c6a66}
+
+/* Theme overrides — preserve all 4 distinct styles */
+#journal[data-theme=story] .natureSheet{background:#fff5ef;color:#5c2d31}
+#journal[data-theme=story] .natureFrontMast{border-top-color:#8a3444;border-bottom-color:#8a3444}
+#journal[data-theme=story] .natureFrontMast b,#journal[data-theme=story] .natureRunMark,#journal[data-theme=story] .natureArticleBadge,#journal[data-theme=story] .natureRunRight,#journal[data-theme=story] .natureSecTag,#journal[data-theme=story] .natureAbstractLabel{color:#8a3444}
+#journal[data-theme=story] .natureAbstractBox,#journal[data-theme=story] .natureCitationBox,#journal[data-theme=story] .natureReflection{background:#f9ebe5;border-left-color:#8a3444}
+#journal[data-theme=story] .natureFigTag,#journal[data-theme=story] .natureTable thead th,#journal[data-theme=story] .natureTdKey,#journal[data-theme=story] .natureTdVal,#journal[data-theme=story] .natureTableCap{color:#5c2d31}
+#journal[data-theme=story] .natureTable thead th,#journal[data-theme=story] .natureTable tbody tr:last-child td{border-color:#7d4248}
+#journal[data-theme=story] .journalBadgeCard{background:rgba(255,250,247,.88);border-color:rgba(138,52,68,.2)}
+#journal[data-theme=story] .journalBadgeKicker{color:#8a3444}
+
+#journal[data-theme=minimal] .natureSheet{background:#ffffff;color:#1e1e1e}
+#journal[data-theme=minimal] .natureFrontMast,#journal[data-theme=minimal] .natureRunningMast{border-color:#222}
+#journal[data-theme=minimal] .natureFrontMast b,#journal[data-theme=minimal] .natureRunMark,#journal[data-theme=minimal] .natureArticleBadge,#journal[data-theme=minimal] .natureRunRight,#journal[data-theme=minimal] .natureSecTag,#journal[data-theme=minimal] .natureAbstractLabel,#journal[data-theme=minimal] .journalBadgeKicker{color:#222}
+#journal[data-theme=minimal] .natureAbstractBox,#journal[data-theme=minimal] .natureCitationBox,#journal[data-theme=minimal] .natureReflection{background:#f6f6f5;border-left-color:#222}
+#journal[data-theme=minimal] .natureFrontPage h1,#journal[data-theme=minimal] .natureFigurePage h1{font-family:"Microsoft YaHei",sans-serif;font-weight:500}
+
+#journal[data-theme=data] .natureSheet{background:#f7faff;color:#142d52}
+#journal[data-theme=data] .natureFrontMast{border-top:1.4mm solid #173862;border-bottom-color:#173862}
+#journal[data-theme=data] .natureFrontMast b,#journal[data-theme=data] .natureRunMark,#journal[data-theme=data] .natureArticleBadge,#journal[data-theme=data] .natureRunRight,#journal[data-theme=data] .natureSecTag,#journal[data-theme=data] .natureAbstractLabel,#journal[data-theme=data] .journalBadgeKicker{color:#17427a}
+#journal[data-theme=data] .natureAbstractBox,#journal[data-theme=data] .natureCitationBox,#journal[data-theme=data] .natureReflection{background:#eaf1fb;border-left-color:#17427a}
+#journal[data-theme=data] .natureFigTag,#journal[data-theme=data] .natureTable thead th,#journal[data-theme=data] .natureTdKey,#journal[data-theme=data] .natureTdVal,#journal[data-theme=data] .natureTableCap{color:#142d52}
+#journal[data-theme=data] .natureTable thead th,#journal[data-theme=data] .natureTable tbody tr:last-child td{border-color:#173862}
+#journal[data-theme=data] .natureMetaBar,#journal[data-theme=data] .natureKpiVal{font-variant-numeric:tabular-nums}
+
+/* Dedicated Back Cover & Acknowledgements page (Sheet 6+) */
+#journal .colophonPage .backCoverHero{display:flex;flex-direction:column;align-items:center;text-align:center;margin:26mm auto 14mm;max-width:136mm}
+#journal .backCoverCrest{margin:0 auto 5mm}
+#journal .backCoverCrest svg{display:block;width:44mm;height:auto}
+#journal .backCoverCenter{text-align:center!important;margin:0 0 2.5mm!important}
+#journal .backCoverTitle{font:700 22pt/1.2 Georgia,"Noto Serif SC","Songti SC","STSong",serif;margin:0 0 6mm;color:#111918;text-align:center}
+#journal .backCoverLead{font:400 9.6pt/1.72 Georgia,"Noto Serif SC","Songti SC",serif;color:#273330;margin:0 0 7mm;white-space:pre-wrap;text-align:justify;text-align-last:center}
+#journal .backCoverQuote{font:italic 9.2pt/1.6 Georgia,"Noto Serif SC",serif;color:#9b2c2c;margin:0;padding:3mm 6mm;border-block:0.25mm solid rgba(23,33,32,.18)}
+#journal .backCoverCols{margin:auto 0 8mm;padding-top:4mm;border-top:0.25mm solid rgba(23,33,32,.2)}
+#journal .backCoverCols .natureTdKey{width:34%}
+#journal .backCoverCols .natureTdVal{width:66%;font-family:Helvetica,Arial,"Microsoft YaHei",sans-serif;font-size:6.9pt}
+#journal .backCoverSign{display:flex;flex-direction:column;align-items:center;gap:1mm;padding:3mm 0 4mm;color:#55635f;font:7pt/1.35 Helvetica,Arial,"Microsoft YaHei",sans-serif;letter-spacing:.05em}
+#journal .backCoverSign strong{display:inline!important;font:700 8.5pt/1.2 Georgia,serif!important;margin:0!important;color:#172120!important;letter-spacing:.02em}
+#journal[data-theme=story] .backCoverTitle,#journal[data-theme=story] .backCoverSign strong{color:#5c2d31!important}
+#journal[data-theme=story] .backCoverQuote{color:#8a3444;border-color:rgba(138,52,68,.24)}
+#journal[data-theme=minimal] .backCoverTitle{font-family:"Microsoft YaHei",sans-serif;font-weight:500}
+#journal[data-theme=minimal] .backCoverQuote{color:#222}
+#journal[data-theme=data] .backCoverTitle,#journal[data-theme=data] .backCoverSign strong{color:#142d52!important}
+#journal[data-theme=data] .backCoverQuote{color:#17427a;border-color:rgba(23,66,122,.24)}
+#journal[data-quote-density="compact"] .colophonPage .backCoverHero{margin:16mm auto 9mm}
+#journal[data-columns="1"] .colophonPage .backCoverHero{margin:16mm auto 8mm}
+#journal[data-columns="1"] .colophonPage .backCoverCols{margin:auto 0 4mm;padding-top:2.5mm}
 
 @media(max-width:560px){
   .memberShareRow{grid-template-columns:60px minmax(0,1fr) auto;gap:8px}

@@ -872,7 +872,7 @@ test('annual poster badge wall, journal badges label, and draft validation', asy
   const hWith=Number(withBadges.match(/\bheight="(\d+)"/)?.[1]||0)
   assert.ok(hWith>hWithout,'badge wall should expand poster SVG height dynamically')
 
-  assert.equal(describeSheetLabel({group:'badges'},3),'04 · 互动印记')
+  assert.equal(describeSheetLabel({group:'badges'},3),'04 · 印记图版')
 
   const baseDraft={
     version:1,key:'abc',theme:'nature',headline:'测试',dedication:'',reflection:'',
@@ -883,6 +883,51 @@ test('annual poster badge wall, journal badges label, and draft validation', asy
   assert.equal(validateDraft(baseDraft,'abc').withBadges,true)
   assert.throws(()=>validateDraft({...baseDraft,withBadges:'yes'},'abc'))
   assert.equal(validateDraft({...baseDraft,order:['main','hours','rhythm','types','album']},'abc').order.length,5)
+})
+
+test('formatTwoColumnTracks clamps splitWidth into 35..65 and outputs complementary CSS tracks',async()=>{
+  const {formatTwoColumnTracks}=await import('../src/journal-core.js')
+  assert.deepEqual(formatTwoColumnTracks(50),{leftPct:50,rightPct:50,leftTrack:'50fr',rightTrack:'50fr'})
+  assert.deepEqual(formatTwoColumnTracks('42'),{leftPct:42,rightPct:58,leftTrack:'42fr',rightTrack:'58fr'})
+  assert.deepEqual(formatTwoColumnTracks(10),{leftPct:35,rightPct:65,leftTrack:'35fr',rightTrack:'65fr'})
+  assert.deepEqual(formatTwoColumnTracks(95),{leftPct:65,rightPct:35,leftTrack:'65fr',rightTrack:'35fr'})
+  assert.deepEqual(formatTwoColumnTracks(NaN),{leftPct:50,rightPct:50,leftTrack:'50fr',rightTrack:'50fr'})
+})
+
+test('colophon back cover, swipe gesture math, and draft validation',async()=>{
+  const {computeSwipeDirection,describeSheetLabel}=await import('../src/journal-core.js')
+  const {buildBackCoverCrestSVG,buildBackCoverData}=await import('../src/journal-figures.js')
+  const {validateDraft}=await import('../src/draft.js')
+
+  assert.equal(computeSwipeDirection(-80,10),1)
+  assert.equal(computeSwipeDirection(80,10),-1)
+  assert.equal(computeSwipeDirection(-30,5),0)
+  assert.equal(computeSwipeDirection(-60,55),0)
+  assert.equal(describeSheetLabel({group:'colophon'},5),'06 · 封底致谢')
+
+  const svg=buildBackCoverCrestSVG()
+  assert.ok(svg.startsWith('<svg')&&svg.endsWith('</svg>'))
+  assert.ok(!svg.includes('style='),'crest SVG must stay CSP-safe without inline styles')
+
+  const autoBack=buildBackCoverData({from:'2025-08-01',until:'2026-01-01',span:154,activeDays:120,total:1500,theme:'story',archiveId:'LP-1'})
+  assert.equal(autoBack.isCustom,false)
+  assert.ok(autoBack.acknowledgements.includes('1,500'))
+  assert.equal(autoBack.colophonRows[0][1],'Love Story · 温情画册')
+
+  const customBack=buildBackCoverData({customNote:'谢谢你陪我走过这一年。'})
+  assert.equal(customBack.isCustom,true)
+  assert.equal(customBack.acknowledgements,'谢谢你陪我走过这一年。')
+
+  const baseDraft={
+    version:1,key:'abc',theme:'nature',headline:'测试',dedication:'',reflection:'',
+    from:'2025-10-01',until:'2025-10-02',gap:'60',expanded:true,withRhythm:true,withTypes:true,withBadges:true,
+    withColophon:true,acknowledgement:'致谢测试',
+    order:['main','hours','rhythm','types','badges','album'],
+    parts:[{id:0,visible:true,note:''},{id:1,visible:true,note:''},{id:2,visible:true,note:''}]
+  }
+  assert.equal(validateDraft(baseDraft,'abc').withColophon,true)
+  assert.throws(()=>validateDraft({...baseDraft,withColophon:'yes'},'abc'))
+  assert.throws(()=>validateDraft({...baseDraft,acknowledgement:'a'.repeat(2001)},'abc'))
 })
 
 test('request-lanes: concurrent lanes never drop callbacks, same-lane supersedes, and scoped cancel isolates features',async()=>{
@@ -1043,4 +1088,167 @@ test('timing and lifecycle guardrails stay intact across treehole, journal, clie
 
   const bridge=readFileSync('cloudbase/treehole-bridge/bridge.html','utf8')
   assert.doesNotMatch(bridge,/postMessage\([^)]*,\s*['"]\*['"]\)/)
+})
+
+test('journal-figures SVG renderers produce well-formed multi-panel Nature figures and escape XML',async()=>{
+  const {
+    escSvg,mixHex,journalPalette,buildOverviewStatsRow,
+    buildFig1OverviewSVG,buildFig2TimeFingerprintSVG,buildFig3HabitsSVG,buildFig4MemorySVG
+  }=await import('../src/journal-figures.js')
+
+  assert.equal(escSvg(`<a & "b"> 'c'`),'&lt;a &amp; &quot;b&quot;&gt; &#39;c&#39;')
+  assert.match(mixHex('#000000','#ffffff',0.5),/^#808080$/)
+
+  for(const theme of ['nature','story','minimal','data']){
+    const pal=journalPalette(theme,'#123456','#abcdef')
+    assert.equal(pal.primary,'#123456')
+    assert.equal(pal.secondary,'#abcdef')
+    assert.match(pal.paper,/^#[0-9a-f]{6}$/i)
+  }
+  const fallbackPal=journalPalette('nature','invalid','nope')
+  assert.equal(fallbackPal.primary,'#356a90')
+  assert.equal(fallbackPal.secondary,'#b84969')
+
+  const stats=buildOverviewStatsRow({total:1901,activeDays:134,streak:18,peak:88},{sessions:354,median:54.5},[])
+  assert.equal(stats.length,6)
+  assert.equal(stats[0].value,'1,901')
+  assert.equal(stats[5].value,'54.5')
+
+  const rows=[['2025-08-02',15],['2025-09-03',32],['2026-01-27',12]]
+  const kinds=new Map([['text',1200],['emoji',300],['image',200],['voice',150],['voip',51]])
+  const overview={total:1901,personal:1901,outgoing:895,unknown:false,activeDays:134,streak:18,peak:32,kinds}
+  const rhythmData={
+    known:true,days:134,first:60,last:74,
+    cells:Array.from({length:168},(_,i)=>[0,i%5,i%3]),
+    hours:Array.from({length:24},(_,i)=>[0,i*2,i]),
+    week:Array.from({length:7},(_,i)=>[0,20+i*5,15+i*3]),
+    types:[[0,600,600],[0,150,150],[0,100,100],[0,75,75],[0,26,25]]
+  }
+  const habitData={
+    sessions:354,longest:9,sentFirst:154,switches:804,median:54.5,
+    monthlyInitiators:[{month:'2025-08',me:20,partner:18},{month:'2025-09',me:25,partner:30}]
+  }
+  const labels={me:'<我>&"',other:'对方'}
+
+  const f1=buildFig1OverviewSVG({rows,from:'2025-08-02',until:'2026-01-27',overview,labels,palette:fallbackPal})
+  assert.match(f1,/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 680 264"/)
+  assert.match(f1,/>a<\/text>[\s\S]*>b<\/text>[\s\S]*>c<\/text>/)
+  assert.doesNotMatch(f1,/<我>&"/)
+  assert.match(f1,/&lt;我&gt;&amp;&quot;/)
+
+  const f2=buildFig2TimeFingerprintSVG({rhythmData,rows,from:'2025-08-02',until:'2026-01-27',labels,palette:fallbackPal})
+  assert.match(f2,/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 680 438"/)
+  assert.match(f2,/>a<\/text>[\s\S]*>b<\/text>[\s\S]*>c<\/text>/)
+
+  const f3=buildFig3HabitsSVG({rhythmData,hours:Array(24).fill(5),habitData,labels,palette:fallbackPal})
+  assert.match(f3,/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 680 416"/)
+  assert.match(f3,/>a<\/text>[\s\S]*>b<\/text>[\s\S]*>c<\/text>[\s\S]*>d<\/text>/)
+  // Ensure panel d renders non-zero partner share rects
+  const panelD=f3.slice(f3.indexOf('月度开场发起比例'))
+  assert.match(panelD,new RegExp(`fill="${fallbackPal.secondary}"[^>]*>`))
+  assert.doesNotMatch(panelD,/height="0\.0"/)
+
+  const f4=buildFig4MemorySVG({
+    words:[{word:'晚安',count:80},{word:'吃饭',count:55},{word:'<script>',count:10}],
+    topics:[{name:'日常问候',total:120,me:60,partner:60,unknown:0}],
+    emojis:[{emoji:'😊',counts:[42,20,22]}],
+    labels,palette:fallbackPal
+  })
+  assert.match(f4,/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 680 434"/)
+  assert.match(f4,/晚安/)
+  assert.match(f4,/日常问候/)
+  assert.match(f4,/😊/)
+  assert.match(f4,/>42<\/text>/)
+  assert.doesNotMatch(f4,/<script>/)
+
+  // Empty-data safety
+  assert.match(buildFig1OverviewSVG({}),/<\/svg>$/)
+  assert.match(buildFig2TimeFingerprintSVG({}),/<\/svg>$/)
+  assert.match(buildFig3HabitsSVG({}),/<\/svg>$/)
+  assert.match(buildFig4MemorySVG({}),/<\/svg>$/)
+})
+
+test('journal-figures Nature article prose, metadata, abstract, and table builders',async()=>{
+  const {
+    buildPaperMeta,buildAbstractParagraph,buildSheet1Prose,
+    buildTimeAnalysisProse,buildHabitsAnalysisProse,buildMemoryAnalysisProse,
+    buildClosingSections
+  }=await import('../src/journal-figures.js')
+
+  const meta=buildPaperMeta({
+    from:'2025-08-02',until:'2026-01-27',span:179,activeDays:134,total:1901,
+    isGroup:false,authorCount:2,demo:true,labels:{me:'小蓝',other:'小红'},
+    topics:[{name:'晚安与休息',total:354},{name:'一起吃饭',total:374}],headline:'有消息的那些天'
+  })
+  assert.equal(meta.articleType,'ARTICLE · SYNTHETIC SAMPLE')
+  assert.match(meta.volLine,/Vol\. 2026/)
+  assert.match(meta.archiveId,/LP-2026-179D-1901/)
+  assert.equal(meta.authors,'小蓝、小红')
+  assert.ok(meta.keywords.includes('一起吃饭'))
+
+  const abs=buildAbstractParagraph({
+    from:'2025-08-02',until:'2026-01-27',span:179,activeDays:134,total:1901,system:0,
+    overview:{personal:1901,outgoing:895,unknown:false},
+    habitData:{sessions:354,longest:9,median:54.5},
+    hours:Array.from({length:24},(_,i)=>i===15?607:10),
+    memoryWords:[{word:'晚安',count:80},{word:'吃饭',count:55}],
+    memoryTopics:[{name:'想念与亲近',total:444}],
+    memoryEmojis:[{emoji:'😂',counts:[284,120,164]}],
+    labels:{me:'小蓝',other:'小红'},peakDate:'2025-09-03',peakCount:32
+  })
+  assert.match(abs,/1,901 条消息/)
+  assert.match(abs,/小蓝发出 895 条/)
+  assert.match(abs,/354 段/)
+  assert.match(abs,/54\.5 秒/)
+  assert.match(abs,/想念与亲近/)
+  assert.match(abs,/😂（284 次）/)
+  assert.doesNotMatch(abs,/undefined|NaN/)
+
+  const s1=buildSheet1Prose({
+    span:179,activeDays:134,total:1901,overview:{streak:12,kinds:new Map([['text',1424]])},
+    peakDate:'2025-09-03',peakCount:32,habitData:{sessions:354},hours:Array(24).fill(5),
+    labels:{me:'小蓝',other:'小红'},callsText:'41 条通话记录 · 34 天有通话记录',voiceText:'语音消息 88 条'
+  })
+  assert.equal(s1.introTitle,'引言')
+  assert.match(s1.findingsText,/12 天/)
+
+  const tProse=buildTimeAnalysisProse({
+    rows:[['2025-09-03',32]],span:179,total:1901,
+    hours:Array.from({length:24},(_,i)=>i===15?607:10),
+    rhythmData:{week:Array.from({length:7},()=>[0,100,120])},
+    overview:{streak:12},peakDate:'2025-09-03',peakCount:32
+  })
+  assert.equal(tProse.tableRows.length,4)
+  assert.match(tProse.circadian,/15:00/)
+
+  const hProse=buildHabitsAnalysisProse({
+    habitData:{sessions:354,longest:9,totalMessages:1901,sentFirst:154,switches:804,median:54.5,instantRate:[50.2,54]},
+    rhythmData:{known:true,days:134,first:64,last:59,types:[[0,600,600],[0,90,90],[0,80,80],[0,40,40],[0,20,20]]},
+    gapMin:'60',labels:{me:'小蓝',other:'小红'}
+  })
+  assert.ok(hProse.tableRows.length>=5)
+  assert.match(hProse.dynamics,/小蓝先发 154 次/)
+
+  const mProse=buildMemoryAnalysisProse({
+    words:[{word:'晚安',count:80}],
+    topics:[{name:'一起吃饭',total:374,me:180,partner:194}],
+    emojis:[{emoji:'❤️',counts:[190,90,100]}],
+    labels:{me:'小蓝',other:'小红'},loading:false
+  })
+  assert.equal(mProse.topicTableRows.length,1)
+  assert.match(mProse.emojiNote,/❤️（190）/)
+
+  const closing=buildClosingSections({
+    from:'2025-08-02',until:'2026-01-27',gapMin:'60',total:1901,span:179,
+    unlockedCount:31,totalBadges:42,labels:{me:'小蓝',other:'小红'},title:'有消息的那些天',year:'2026'
+  })
+  assert.match(closing.methods,/UTC\+8/)
+  assert.match(closing.discussion,/31 \/ 42/)
+  assert.match(closing.citation,/LovePaper Conversation Monograph 2026/)
+
+  // Empty-data safety
+  assert.doesNotMatch(buildAbstractParagraph({}),/undefined|NaN/)
+  assert.doesNotMatch(buildTimeAnalysisProse({}).circadian,/undefined|NaN/)
+  assert.doesNotMatch(buildHabitsAnalysisProse({}).dynamics,/undefined|NaN/)
+  assert.doesNotMatch(buildMemoryAnalysisProse({}).lexicon,/undefined|NaN/)
 })

@@ -17,6 +17,7 @@ export function showRhythm(data){
   if(data?.total) paint()
 }
 export function rhythmSVG(){return model?svg(model):''}
+export function getRhythmSnapshot(){return current}
 export function paint(){
   if(!current?.total) return
   $('#rhythmSide').hidden=selected!==2 || !current.known

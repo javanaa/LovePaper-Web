@@ -10,6 +10,13 @@ export function normalizeStudioStyle(input={}){
   }
 }
 
+export function formatTwoColumnTracks(splitWidth=50){
+  const raw=Number(splitWidth)
+  const left=Math.max(35,Math.min(65,Number.isFinite(raw)?Math.round(raw):50))
+  const right=100-left
+  return {leftPct:left,rightPct:right,leftTrack:`${left}fr`,rightTrack:`${right}fr`}
+}
+
 export function clampPageIndex(index,total){
   const count=Math.max(1,Number(total)||1)
   const n=Number.isFinite(Number(index))?Math.trunc(Number(index)):0
@@ -17,12 +24,13 @@ export function clampPageIndex(index,total){
 }
 
 const GROUP_SHORT_NAMES={
-  main:'封面正文',
-  hours:'交流节奏',
-  rhythm:'星期小时',
-  types:'消息形式',
-  badges:'互动印记',
-  album:'纪念页'
+  main:'卷首总览',
+  hours:'时间指纹',
+  rhythm:'交流习惯',
+  types:'话题记忆',
+  badges:'印记图版',
+  album:'原话照片',
+  colophon:'封底致谢'
 }
 
 export function describeSheetLabel({group='',isStory=false,isMemory=false,title=''}={},index=0){
@@ -48,4 +56,11 @@ export function formatChatSenderName(row={},labels={}){
   if(side==='other') return String(labels.other||'').trim()||'收到'
   if(side==='system') return '系统记录'
   return String(row.label||'').trim()||'方向未知'
+}
+
+export function computeSwipeDirection(dx=0,dy=0,threshold=48){
+  const ax=Math.abs(Number(dx)||0)
+  const ay=Math.abs(Number(dy)||0)
+  if(ax<threshold || ax<ay*1.45) return 0
+  return dx<0?1:-1
 }
